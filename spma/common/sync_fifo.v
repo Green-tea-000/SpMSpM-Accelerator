@@ -1,0 +1,61 @@
+// implement synchronous fifo
+// using bram (read latency = 1 cycle)
+module SyncFIFOBRAM #(
+                      parameter INIT_FILE  = "",
+                      parameter DATA_WIDTH = 8,
+                      parameter DEPTH      = 32,
+                      parameter ADDR_WIDTH = $clog2(DEPTH))
+    (
+     input  wire                    clk,
+     input  wire                    i_rst,
+     input  wire                    i_wen,
+     input  wire [DATA_WIDTH-1 : 0] i_data,
+     input  wire                    i_ren,
+     output wire [DATA_WIDTH-1 : 0] o_data,
+     output wire                    o_empty,
+     output wire                    o_full);
+
+    (* ram_style = "block" *)
+    reg  [DATA_WIDTH-1 : 0] sfifo[DEPTH-1 : 0];
+    reg  [ADDR_WIDTH : 0]   waddr;
+    reg  [ADDR_WIDTH : 0]   raddr;
+
+    reg  [DATA_WIDTH-1 : 0] data_reg;
+
+    initial begin
+        $readmemh(INIT_FILE, sfifo, 0, DEPTH-1);
+    end
+
+    // output signals
+    assign o_data  = data_reg;
+    assign o_empty = (waddr == raddr);
+    assign o_full  = (waddr[ADDR_WIDTH] != raddr[ADDR_WIDTH]) &&
+                     (waddr[ADDR_WIDTH-1 : 0] == raddr[ADDR_WIDTH-1 : 0]);
+
+    // read
+    always @(posedge clk) begin
+        if (i_rst) begin
+            data_reg <= 0;
+        end else begin
+            data_reg <= sfifo[raddr[ADDR_WIDTH-1 : 0]];
+        end
+    end
+    always @(posedge clk) begin
+        if (i_rst) begin
+            raddr <= 0;
+        end else if (i_ren) begin
+            raddr <= raddr + 1;
+        end
+    end
+
+    // write
+    always @(posedge clk) begin
+        if (i_rst) begin
+            waddr <= 0;
+        end else if (i_wen) begin
+            sfifo[waddr[ADDR_WIDTH-1 : 0]] <= i_data;
+            waddr <= waddr + 1;
+        end
+    end
+
+endmodule
