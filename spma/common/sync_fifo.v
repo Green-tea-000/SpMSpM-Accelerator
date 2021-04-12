@@ -2,8 +2,8 @@
 // using bram (read latency = 1 cycle)
 module SyncFIFOBRAM #(
                       parameter INIT_FILE  = "",
-                      parameter DATA_WIDTH = 8,
                       parameter DEPTH      = 32,
+                      parameter DATA_WIDTH = 8,
                       parameter ADDR_WIDTH = $clog2(DEPTH))
     (
      input  wire                    clk,
@@ -16,9 +16,9 @@ module SyncFIFOBRAM #(
      output wire                    o_full);
 
     (* ram_style = "block" *)
-    reg  [DATA_WIDTH-1 : 0] sfifo[DEPTH-1 : 0];
-    reg  [ADDR_WIDTH : 0]   waddr;
-    reg  [ADDR_WIDTH : 0]   raddr;
+    reg  [DATA_WIDTH-1 : 0] sfifo[(2**ADDR_WIDTH)-1 : 0];
+    reg  [ADDR_WIDTH : 0]   waddr = DEPTH;
+    reg  [ADDR_WIDTH : 0]   raddr = 0;
 
     reg  [DATA_WIDTH-1 : 0] data_reg;
 
@@ -51,7 +51,7 @@ module SyncFIFOBRAM #(
     // write
     always @(posedge clk) begin
         if (i_rst) begin
-            waddr <= 0;
+            waddr <= DEPTH;
         end else if (i_wen) begin
             sfifo[waddr[ADDR_WIDTH-1 : 0]] <= i_data;
             waddr <= waddr + 1;
