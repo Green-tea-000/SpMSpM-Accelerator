@@ -1,10 +1,8 @@
 // implement synchronous fifo
 // using bram (read latency = 1 cycle)
 module SyncFIFOBRAM #(
-                      parameter INIT_FILE  = "",
-                      parameter DEPTH      = 32,
                       parameter DATA_WIDTH = 8,
-                      parameter ADDR_WIDTH = $clog2(DEPTH))
+                      parameter ADDR_WIDTH = 3)
     (
      input  wire                    clk,
      input  wire                    i_rst,
@@ -17,14 +15,10 @@ module SyncFIFOBRAM #(
 
     (* ram_style = "block" *)
     reg  [DATA_WIDTH-1 : 0] sfifo[(2**ADDR_WIDTH)-1 : 0];
-    reg  [ADDR_WIDTH : 0]   waddr = DEPTH;
+    reg  [ADDR_WIDTH : 0]   waddr = 0;
     reg  [ADDR_WIDTH : 0]   raddr = 0;
 
     reg  [DATA_WIDTH-1 : 0] data_reg;
-
-    initial begin
-        $readmemh(INIT_FILE, sfifo, 0, DEPTH-1);
-    end
 
     // output signals
     assign o_data  = data_reg;
@@ -51,7 +45,7 @@ module SyncFIFOBRAM #(
     // write
     always @(posedge clk) begin
         if (i_rst) begin
-            waddr <= DEPTH;
+            waddr <= 0;
         end else if (i_wen) begin
             sfifo[waddr[ADDR_WIDTH-1 : 0]] <= i_data;
             waddr <= waddr + 1;
