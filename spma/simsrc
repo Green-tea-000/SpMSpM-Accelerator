@@ -1,0 +1,5 @@
+sim/input_manager_sim.v
+sim/main_sim.v
+sim/output_manager_sim.v
+sim/sync_fifo_sim.v
+processing_element.v

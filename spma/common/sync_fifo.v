@@ -30,14 +30,9 @@ module SyncFIFOBRAM #(
     always @(posedge clk) begin
         if (i_rst) begin
             data_reg <= 0;
-        end else begin
-            data_reg <= sfifo[raddr[ADDR_WIDTH-1 : 0]];
-        end
-    end
-    always @(posedge clk) begin
-        if (i_rst) begin
             raddr <= 0;
         end else if (i_ren) begin
+            data_reg <= sfifo[raddr[ADDR_WIDTH-1 : 0]];
             raddr <= raddr + 1;
         end
     end

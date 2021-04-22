@@ -2,3 +2,9 @@ sputnik/
 data-generator/main
 data-generator/data/
 data-generator/obj/
+spma/AN.DB/
+spma/csrc/
+spma/simv
+spma/simv.daidir/
+spma/ucli.key
+spma/waveform.vcd
