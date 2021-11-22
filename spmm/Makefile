@@ -1,0 +1,30 @@
+CC = g++
+CFLAGS = -std=c++17 -W -Wall -g -O2
+
+TARGET = main
+OBJDIR = obj
+
+SRCS = main.cc config.cc spmm_config.cc cas.cc clk_cycle.cc data_type.cc merge_fifo.cc merge_network.cc
+DEPS = config.h spmm_config.h cas.h clk_cycle.h data_type.h merge_fifo.h merge_network.h
+OBJS = $(SRCS:%.cc=$(OBJDIR)/%.o)
+
+.PHONY: all clean
+
+all: $(OBJS)
+	$(CC) -o $(TARGET) $^
+
+$(OBJDIR)/%.o: %.cc $(DEPS) | $(OBJDIR)
+	$(CC) $(CFLAGS) -c -o $@ $<
+
+$(OBJDIR):
+	mkdir -p $(OBJDIR)
+
+$(DATADIR):
+	mkdir -p $(DATADIR)
+
+run:
+	./$(TARGET) params
+
+clean:
+	rm -rf $(OBJDIR)
+	rm -f ${TARGET}

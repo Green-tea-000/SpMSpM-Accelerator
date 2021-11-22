@@ -8,3 +8,6 @@ spma/simv
 spma/simv.daidir/
 spma/ucli.key
 spma/waveform.vcd
+spmm/main
+spmm/params
+spmm/obj/
