@@ -103,7 +103,9 @@ namespace spmm {
         for (int i = 0; i < n_tuples_per_cycle_; i++) {
             int preg_index = i * n_stages_ + n_stages_ - 1;
             COOTuple *preg = pipeline_regs_[preg_index];
-            new_output_data_.push_back(std::make_pair(curr_cycle, std::make_pair(i, preg)));
+            if (preg->IsValid()) {
+                new_output_data_.push_back(std::make_pair(curr_cycle, std::make_pair(i, preg)));
+            }
         }
     }
 

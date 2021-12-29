@@ -3,7 +3,7 @@
 #include "data_type.h"
 #include "clk_cycle.h"
 #include "merge_fifo.h"
-#include "merge_network.h"
+#include "merge_node.h"
 #include <algorithm> // for debugging
 
 int main(int argc, char **argv) {
@@ -19,93 +19,108 @@ int main(int argc, char **argv) {
     cf.Print();
 
     // ============================
+    int n_rows = cf.GetInt("n_rows");
+    int n_cols = cf.GetInt("n_cols");
+    int tpc = cf.GetInt("n_tuples_per_cycle");
+    int mfifo_size = cf.GetInt("merge_fifo_size");
+    
     spmm::ClkCycle clk;
-    std::vector<spmm::COOTuple *> iregs;
+    std::vector<spmm::MergeFIFO *> ififos_a;
+    std::vector<spmm::MergeFIFO *> ififos_b;
     std::vector<spmm::MergeFIFO *> ofifos;
-    int tpc = 8;
-    int n_rows = 10;
-    int n_cols = 10;
-    std::vector<int> rows;
-    std::vector<int> cols;
+
+    for (int i = 0; i < tpc; i++) {
+        spmm::MergeFIFO *ifa = new(std::nothrow) spmm::MergeFIFO(cf);
+        spmm::MergeFIFO *ifb = new(std::nothrow) spmm::MergeFIFO(cf);
+        spmm::MergeFIFO *of = new(std::nothrow) spmm::MergeFIFO(cf);
+
+        assert(ifa != nullptr);
+        assert(ifb != nullptr);
+        assert(of != nullptr);
+
+        ififos_a.push_back(ifa);
+        ififos_b.push_back(ifb);
+        ofifos.push_back(of);
+    }
+
     std::vector<int> coo1;
     std::vector<int> coo2;
 
     std::srand(2021);
-    for (int i = 0; i < tpc/2; i++) {
+    for (int i = 0; i < tpc * (mfifo_size - 1); i++) {
         int x = std::rand() % (n_rows * n_cols);
         coo1.push_back(x);
     }
-    for (int i = 0; i < tpc/2; i++) {
+    for (int i = 0; i < tpc * (mfifo_size - 1); i++) {
         int x = std::rand() % (n_rows * n_cols);
         coo2.push_back(x);
     }
 
     std::sort(coo1.begin(), coo1.end()); // ascending order
-    std::sort(coo2.begin(), coo2.end(), std::greater()); // descending order
+    std::sort(coo2.begin(), coo2.end()); // ascending order
 
-    for (int i = 0; i < tpc; i++) {
-        int index;
-        if (i < tpc/2) {
-            index = coo1[i];
-        } else {
-            index = coo2[i - tpc/2];
-        }
-        int rindex = index / n_rows;
-        int cindex = index % n_rows;
-        int value = (n_rows * n_cols) + (std::rand() % (n_rows * n_cols));
-        std::cout << "(" << rindex << ", " << cindex << ", " << value << ")  ";
-        spmm::COOTuple *tuple = new(std::nothrow) spmm::COOTuple(rindex, cindex, value, true, true);
-        assert(tuple != nullptr);
-        iregs.push_back(tuple);
-    }
-    std::cout << "\n";
+    for (int i = 0; i < (tpc * mfifo_size); i++) {
+        int fid = i % tpc;
+        bool is_tail = (i >= tpc * (mfifo_size - 1))? true : false;
+        bool is_valid = true;
+        
+        int index_a = (is_tail)? 0 : coo1[i];
+        int index_b = (is_tail)? 0 : coo2[i];
 
-    for (int i = 0; i < tpc; i++) {
-        spmm::MergeFIFO *fifo = new(std::nothrow) spmm::MergeFIFO(cf);
-        assert(fifo != nullptr);
-        ofifos.push_back(fifo);
-    }
+        int rindex_a = index_a / n_rows;
+        int cindex_a = index_a % n_rows;
+        int value_a = (is_tail)? 0 : (n_rows * n_cols) + (std::rand() % (n_rows * n_cols));
 
-    spmm::MergeNetwork mnet(tpc, &clk);
-    for (int i = 0; i < tpc; i++) {
-        mnet.AddInputReg(&iregs[i]);
-        mnet.AddOutputFIFO(ofifos[i]);
+        int rindex_b = index_b / n_rows;
+        int cindex_b = index_b % n_rows;
+        int value_b = (is_tail)? 0 : (n_rows * n_cols) + (std::rand() % (n_rows * n_cols));
+        
+        spmm::COOTuple *tuple_a = new(std::nothrow) spmm::COOTuple(rindex_a, cindex_a,
+                                                                   value_a, is_valid, is_tail);
+        assert(tuple_a != nullptr);
+        ififos_a[fid]->Push(tuple_a);
+
+        spmm::COOTuple *tuple_b = new(std::nothrow) spmm::COOTuple(rindex_b, cindex_b,
+                                                                   value_b, is_valid, is_tail);
+        assert(tuple_b != nullptr);
+        ififos_b[fid]->Push(tuple_b);
     }
 
-    mnet.ConstructMergeNetwork();
+    spmm::MergeNode mnode(tpc, &clk);
+    for (int i = 0; i < tpc; i++) {
+        mnode.AddFIFO(ififos_a[i], spmm::kMergeNodeFIFOInA);
+        mnode.AddFIFO(ififos_b[i], spmm::kMergeNodeFIFOInB);
+        mnode.AddFIFO(ofifos[i], spmm::kMergeNodeFIFOOut);
+    }
+    mnode.ConstructMergeNode();
 
     bool sim_finished = false;
-    bool status[tpc];
-    for (int i = 0; i < tpc; i++) {
-        status[i] = false;
-    }
+    int n_tuples = 0;
+    int n_tail_tuples = 0;
     
     while (!sim_finished) {
-        mnet.Evaluate();
-        mnet.Update();
+        mnode.Evaluate();
+        mnode.Update();
         clk.Tick();
         for (int i = 0; i < tpc; i++) {
             if (!ofifos[i]->IsEmpty()) {
                 spmm::COOTuple *tuple = ofifos[i]->Pop();
-                // if (!status[i] && tuple->IsValid() && tuple->IsTail()) {
-                if (tuple->IsValid() && tuple->IsTail()) {
-                    status[i] = true;
-                    std::cout << "ofifo[" << i << "]: ("
+                if (tuple->IsValid()) {
+                    std::cout << "*** [" << n_tuples << "] tail: " << tuple->IsTail() << "\n";
+                    std::cout << "ofifos[" << i << "]: ("
                               << tuple->GetRowIndex() << ", "
                               << tuple->GetColIndex() << ", "
                               << tuple->GetValue() << ")\n";
                     std::cout << "tick = " << clk.GetCurrentCycle() << "\n";
                 }
+                n_tuples++;
+                if (tuple->IsTail()) {
+                    n_tail_tuples++;
+                }
             }
         }
 
-        sim_finished = true;
-        for (int i = 0; i < tpc; i++) {
-            if (!status[i]) {
-                sim_finished = false;
-                break;
-            }
-        }
+        sim_finished = (n_tail_tuples >= tpc)? true : false;
     }
 
     std::cout << "number of simulation cycles = " << clk.GetCurrentCycle() << "\n";

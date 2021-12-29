@@ -28,13 +28,15 @@ namespace spmm {
 
         MergeNetwork *merge_network_;
 
+        int finish_counter_;
+
         // number of tuples that can be output each cycle
         int n_tuples_per_cycle_;
 
         // e.g. n_tuples_per_cycle_ = 8
         //   dequeue_[i].second = 0...7  => input_fifos_a_
         //   dequeue_[i].second = 8...15 => input_fifos_b_
-        std::deque<std::pair<ClkCycleType, int, bool>> dequeue_;
+        std::deque<std::pair<ClkCycleType, int>> dequeue_;
 
         // e.g. n_tuples_per_cycle_ = 8
         //   updated_regs[i].second.first = 0...7   => regs_a_
@@ -42,6 +44,8 @@ namespace spmm {
         //   updated_regs[i].second.first = 16...23 => regs_min_
         std::deque<std::pair<ClkCycleType,
                              std::pair<int, COOTuple*>>> updated_regs_;
+
+        std::deque<std::pair<ClkCycleType, int>> updated_finish_counter_;
 
         ClkCycle *clk_cycle_;
 

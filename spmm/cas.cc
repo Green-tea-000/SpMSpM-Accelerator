@@ -26,14 +26,34 @@ namespace spmm {
     }
 
     void CAS::Evaluate() {
-        int row_index1, row_index2, col_index1, col_index2;
+        int row_index1 = (*input_reg1_)->GetRowIndex();
+        int row_index2 = (*input_reg2_)->GetRowIndex();
+        int col_index1 = (*input_reg1_)->GetColIndex();
+        int col_index2 = (*input_reg2_)->GetColIndex();
+        bool is_valid1 = (*input_reg1_)->IsValid();
+        bool is_valid2 = (*input_reg2_)->IsValid();
+        bool is_tail1 = (*input_reg1_)->IsTail();
+        bool is_tail2 = (*input_reg2_)->IsTail();
+
         int sel;
-        row_index1 = (*input_reg1_)->GetRowIndex();
-        row_index2 = (*input_reg2_)->GetRowIndex();
-        col_index1 = (*input_reg1_)->GetColIndex();
-        col_index2 = (*input_reg2_)->GetColIndex();
-        sel = ((row_index1 < row_index2) ||
-               (row_index1 == row_index2 && col_index1 <= col_index2))? 0 : 1;
+        if (is_tail1 && is_tail2) {
+            sel = 0;
+        } else if (is_tail1) {
+            sel = 1;
+        } else if (is_tail2) {
+            sel = 0;
+        } else {
+            if (is_valid1 && is_valid2) {
+                sel = ((row_index1 < row_index2) ||
+                       (row_index1 == row_index2 && col_index1 <= col_index2))? 0 : 1;
+            } else if (is_valid1) {
+                sel = 1;
+            } else if (is_valid2) {
+                sel = 0;
+            } else {
+                sel = 0;
+            }
+        }
 
         int curr_cycle = clk_cycle_->GetCurrentCycle();
         
