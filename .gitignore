@@ -11,3 +11,4 @@ spma/waveform.vcd
 spmm/main
 spmm/params
 spmm/obj/
+spmm/log*
