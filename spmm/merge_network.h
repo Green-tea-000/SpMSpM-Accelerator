@@ -20,12 +20,17 @@ namespace spmm {
         std::vector<CAS *> cas_units_; // compare and swap units
 
         // pipeline registers inside CAS units are not counted
-        // structure of pipeline_regs_ (e.g., n_tuples_per_cycle = 8)
+        // structure of pipeline_regs_ (e.g., n_tuples_per_cycle_ = 8)
         //   pipeline_regs_[0]...[2]: 1st line (connected to input_regs_[0])
         //   pipeline_regs_[3]...[5]: 2nd line (connected to input_regs_[1])
         //   ...
         //   pipeline_regs_[21]...[23]: 8th line (connected to input_regs_[7])
         std::vector<COOTuple *> pipeline_regs_;
+
+        // e.g., n_tuples_per_cycle_ = 8
+        //   sel_reg_ = 0 => store output data into output_fifos_[0-7]
+        //   sel_reg_ = 1 => store output data into output_fifos_[8-15]
+        int sel_reg_;
 
         // number of tuples that can be output each cycle
         int n_tuples_per_cycle_;
@@ -38,6 +43,8 @@ namespace spmm {
 
         std::deque<std::pair<ClkCycleType,
                              std::pair<int, COOTuple*>>> new_output_data_;
+
+        std::deque<std::pair<ClkCycleType, int>> updated_sel_reg_;
 
         ClkCycle *clk_cycle_;
 

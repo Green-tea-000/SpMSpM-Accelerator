@@ -33,14 +33,17 @@ int main(int argc, char **argv) {
     for (int i = 0; i < tpc; i++) {
         spmm::MergeFIFO *ifa = new(std::nothrow) spmm::MergeFIFO(cf);
         spmm::MergeFIFO *ifb = new(std::nothrow) spmm::MergeFIFO(cf);
-        spmm::MergeFIFO *of = new(std::nothrow) spmm::MergeFIFO(cf);
 
         assert(ifa != nullptr);
         assert(ifb != nullptr);
-        assert(of != nullptr);
 
         ififos_a.push_back(ifa);
         ififos_b.push_back(ifb);
+    }
+
+    for (int i = 0; i < tpc * 2; i++) {
+        spmm::MergeFIFO *of = new(std::nothrow) spmm::MergeFIFO(cf);
+        assert(of != nullptr);
         ofifos.push_back(of);
     }
 
@@ -48,8 +51,11 @@ int main(int argc, char **argv) {
     for (int i = 0; i < tpc; i++) {
         mnode.AddFIFO(ififos_a[i], spmm::kMergeNodeFIFOInA);
         mnode.AddFIFO(ififos_b[i], spmm::kMergeNodeFIFOInB);
+    }
+    for (int i = 0; i < tpc * 2; i++) {
         mnode.AddFIFO(ofifos[i], spmm::kMergeNodeFIFOOut);
     }
+    
     mnode.ConstructMergeNode();
 
     std::mt19937 gen_rand_a, gen_rand_b;
@@ -79,6 +85,7 @@ int main(int argc, char **argv) {
     std::sort(coo2.begin(), coo2.end()); // ascending order
 
     bool sim_finished = false;
+    bool check_upper_ofifos = true;
     int n_tuples = 0;
     int n_tail_tuples = 0;
 
@@ -143,27 +150,34 @@ int main(int argc, char **argv) {
                 counter_b++;
             }
         }
-        
+
+        int offset = (check_upper_ofifos)? 0 : tpc;
+        bool toggle_flag = false;
         for (int i = 0; i < tpc; i++) {
-            if (!ofifos[i]->IsEmpty()) {
-                spmm::COOTuple *tuple = ofifos[i]->Pop();
-                if (tuple->IsValid()) {
-                    std::cout << "*** [" << n_tuples << "] tail: " << tuple->IsTail() << "\n";
-                    std::cout << "ofifos[" << i << "]: ("
-                              << tuple->GetRowIndex() << ", "
-                              << tuple->GetColIndex() << ", "
-                              << tuple->GetValue() << ")\n";
-                    std::cout << "tick = " << clk.GetCurrentCycle() << "\n";
-                    log_file << "ofifos[" << i << "]: ("
-                             << tuple->GetRowIndex() << ", "
-                             << tuple->GetColIndex() << ", "
-                             << tuple->GetValue() << ")\n";
-                }
+            if (!ofifos[offset + i]->IsEmpty()) {
+                spmm::COOTuple *tuple = ofifos[offset + i]->Pop();
+                // if (tuple->IsValid()) {
+                std::cout << "*** [" << n_tuples << "] tail: " << tuple->IsTail() << "\n";
+                std::cout << "ofifos[" << (offset + i) << "]: ("
+                          << tuple->GetRowIndex() << ", "
+                          << tuple->GetColIndex() << ", "
+                          << tuple->GetValue() << ")\n";
+                std::cout << "tick = " << clk.GetCurrentCycle() << "\n";
+                log_file << "ofifos[" << (offset + i) << "]: ("
+                         << tuple->GetRowIndex() << ", "
+                         << tuple->GetColIndex() << ", "
+                         << tuple->GetValue() << ")\n";
+                // }
                 n_tuples++;
                 if (tuple->IsTail()) {
                     n_tail_tuples++;
                 }
+                toggle_flag = true;
             }
+        }
+        
+        if (toggle_flag) {
+            check_upper_ofifos = !check_upper_ofifos;
         }
 
         sim_finished = (n_tail_tuples >= 2 * tpc)? true : false;

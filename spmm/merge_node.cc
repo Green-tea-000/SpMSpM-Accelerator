@@ -46,7 +46,7 @@ namespace spmm {
             break;
         default: // kMergeNodeFIFOOut
             n = output_fifos_.size();
-            assert(n < n_tuples_per_cycle_);
+            assert(n < n_tuples_per_cycle_ * 2);
             output_fifos_.push_back(fifo);
             break;
         }
@@ -61,10 +61,12 @@ namespace spmm {
 
         assert(n_ififos_a == n_tuples_per_cycle_);
         assert(n_ififos_b == n_tuples_per_cycle_);
-        assert(n_ofifos == n_tuples_per_cycle_);
+        assert(n_ofifos == n_tuples_per_cycle_ * 2);
 
         for (int i = 0; i < n_tuples_per_cycle_; i++) {
             merge_network_->AddInputReg(&regs_min_[i]);
+        }
+        for (int i = 0; i < n_tuples_per_cycle_ * 2; i++) {
             merge_network_->AddOutputFIFO(output_fifos_[i]);
         }
         merge_network_->ConstructMergeNetwork();
