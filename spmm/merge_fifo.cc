@@ -47,7 +47,7 @@ namespace spmm {
     void MergeFIFO::PeekMultipleElements(int n_elements, COOTuple *a[]) {
         int curr_occupancy;
         curr_occupancy = GetOccupancy();
-        assert(curr_occupancy < n_elements);
+        assert(curr_occupancy >= n_elements);
         std::deque<COOTuple *>::iterator iter = buffer_.begin();
         for (int i = 0; i < n_elements; i++) {
             a[i] = *iter;
