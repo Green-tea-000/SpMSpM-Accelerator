@@ -48,7 +48,7 @@ int main(int argc, char **argv) {
         ofifos.push_back(of);
     }
 
-    spmm::MergeNode mnode(cf, &clk);
+    spmm::MergeNode mnode(cf, tpc, &clk);
     for (int i = 0; i < tpc; i++) {
         mnode.AddFIFO(ififos_a[i], spmm::kMergeNodeFIFOInA);
         mnode.AddFIFO(ififos_b[i], spmm::kMergeNodeFIFOInB);

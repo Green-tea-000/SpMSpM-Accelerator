@@ -60,7 +60,7 @@ namespace spmm {
         ClkCycle *clk_cycle_;
 
     public:
-        MergeNode(SpMMConfiguration &config, ClkCycle *c);
+        MergeNode(SpMMConfiguration &config, int tpc, ClkCycle *c);
         ~MergeNode();
 
         void AddFIFO(MergeFIFO *fifo, MergeNodeFIFOType ftype);

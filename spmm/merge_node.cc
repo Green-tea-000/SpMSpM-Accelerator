@@ -2,14 +2,15 @@
 
 namespace spmm {
 
-    MergeNode::MergeNode(SpMMConfiguration &config, ClkCycle *c) : clk_cycle_(c) {
+    MergeNode::MergeNode(SpMMConfiguration &config, int tpc, ClkCycle *c) :
+        n_tuples_per_cycle_(tpc),
+        clk_cycle_(c) {
         credit_in_ = nullptr;
         credit_out_a_ = nullptr;
         credit_out_b_ = nullptr;
-        n_tuples_per_cycle_ = config.GetInt("n_tuples_per_cycle");
         int merge_fifo_size = config.GetInt("merge_fifo_size");
-        credit_counter_ = n_tuples_per_cycle_ * merge_fifo_size * 2;
-        for (int i = 0; i < n_tuples_per_cycle_; i++) {
+        credit_counter_ = tpc * merge_fifo_size * 2;
+        for (int i = 0; i < tpc; i++) {
             COOTuple *ra = new(std::nothrow) COOTuple(0, 0, 0, false, false);
             COOTuple *rb = new(std::nothrow) COOTuple(0, 0, 0, false, false);
             COOTuple *rmin = new(std::nothrow) COOTuple(0, 0, 0, false, false);
@@ -20,7 +21,7 @@ namespace spmm {
             regs_b_.push_back(rb);
             regs_min_.push_back(rmin);
         }
-        merge_network_ = new(std::nothrow) MergeNetwork(n_tuples_per_cycle_, c);
+        merge_network_ = new(std::nothrow) MergeNetwork(tpc, c);
         assert(merge_network_ != nullptr);
         finish_flag_ = false;
         finish_counter_ = 0;
