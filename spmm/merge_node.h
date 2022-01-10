@@ -22,12 +22,18 @@ namespace spmm {
         std::vector<MergeFIFO *> input_fifos_b_;
         std::vector<MergeFIFO *> output_fifos_;
 
+        int *credit_in_;
+        int *credit_out_a_;
+        int *credit_out_b_;
+        int credit_counter_;
+
         std::vector<COOTuple *> regs_a_;
         std::vector<COOTuple *> regs_b_;
         std::vector<COOTuple *> regs_min_;
 
         MergeNetwork *merge_network_;
 
+        bool finish_flag_;
         int finish_counter_;
 
         // number of tuples that can be output each cycle
@@ -38,22 +44,29 @@ namespace spmm {
         //   dequeue_[i].second = 8...15 => input_fifos_b_
         std::deque<std::pair<ClkCycleType, int>> dequeue_;
 
+        std::deque<std::pair<ClkCycleType, int>> updated_credit_out_a_;
+        std::deque<std::pair<ClkCycleType, int>> updated_credit_out_b_;
+        std::deque<std::pair<ClkCycleType, int>> updated_credit_counter_;
+
         // e.g. n_tuples_per_cycle_ = 8
         //   updated_regs[i].second.first = 0...7   => regs_a_
         //   updated_regs[i].second.first = 8...15  => regs_b_
         //   updated_regs[i].second.first = 16...23 => regs_min_
-        std::deque<std::pair<ClkCycleType,
-                             std::pair<int, COOTuple*>>> updated_regs_;
+        std::deque<std::pair<ClkCycleType, std::pair<int, COOTuple*>>> updated_regs_;
 
+        std::deque<std::pair<ClkCycleType, bool>> updated_finish_flag_;
         std::deque<std::pair<ClkCycleType, int>> updated_finish_counter_;
 
         ClkCycle *clk_cycle_;
 
     public:
-        MergeNode(int tpc, ClkCycle *c);
+        MergeNode(SpMMConfiguration &config, ClkCycle *c);
         ~MergeNode();
 
         void AddFIFO(MergeFIFO *fifo, MergeNodeFIFOType ftype);
+        void AddCreditIn(int *c);
+        void AddCreditOutA(int *c);
+        void AddCreditOutB(int *c);
         void ConstructMergeNode();
 
         void Evaluate();

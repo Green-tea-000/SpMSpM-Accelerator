@@ -24,6 +24,7 @@ int main(int argc, char **argv) {
     int n_rows = cf.GetInt("n_rows");
     int n_cols = cf.GetInt("n_cols");
     int tpc = cf.GetInt("n_tuples_per_cycle");
+    int mfifo_size = cf.GetInt("merge_fifo_size");
     
     spmm::ClkCycle clk;
     std::vector<spmm::MergeFIFO *> ififos_a;
@@ -47,7 +48,7 @@ int main(int argc, char **argv) {
         ofifos.push_back(of);
     }
 
-    spmm::MergeNode mnode(tpc, &clk);
+    spmm::MergeNode mnode(cf, &clk);
     for (int i = 0; i < tpc; i++) {
         mnode.AddFIFO(ififos_a[i], spmm::kMergeNodeFIFOInA);
         mnode.AddFIFO(ififos_b[i], spmm::kMergeNodeFIFOInB);
@@ -55,29 +56,39 @@ int main(int argc, char **argv) {
     for (int i = 0; i < tpc * 2; i++) {
         mnode.AddFIFO(ofifos[i], spmm::kMergeNodeFIFOOut);
     }
+
+    int mnode_credit_in = 0, mnode_credit_out_a = 0, mnode_credit_out_b = 0;
+    mnode.AddCreditIn(&mnode_credit_in);
+    mnode.AddCreditOutA(&mnode_credit_out_a);
+    mnode.AddCreditOutB(&mnode_credit_out_b);
     
     mnode.ConstructMergeNode();
 
-    std::mt19937 gen_rand_a, gen_rand_b;
+    std::mt19937 gen_rand_a, gen_rand_b, get_odata_rand;
     int counter_a = 0, counter_b = 0;
     int n_bundles_a, n_bundles_b;
 
     gen_rand_a.seed(1994);
     gen_rand_b.seed(1989);
+    get_odata_rand.seed(19941989);
     n_bundles_a = 10000;
     n_bundles_b = 10000;
 
     std::vector<int> coo1;
     std::vector<int> coo2;
 
-    std::mt19937 data_rand;
-    data_rand.seed(2021);
+    std::mt19937 index_rand;
+    std::mt19937 data_rand_a;
+    std::mt19937 data_rand_b;
+    index_rand.seed(2021);
+    data_rand_a.seed(94);
+    data_rand_b.seed(89);
     for (int i = 0; i < tpc * (n_bundles_a - 1); i++) {
-        int x = data_rand() % (n_rows * n_cols);
+        int x = index_rand() % (n_rows * n_cols);
         coo1.push_back(x);
     }
     for (int i = 0; i < tpc * (n_bundles_b - 1); i++) {
-        int x = data_rand() % (n_rows * n_cols);
+        int x = index_rand() % (n_rows * n_cols);
         coo2.push_back(x);
     }
 
@@ -85,32 +96,31 @@ int main(int argc, char **argv) {
     std::sort(coo2.begin(), coo2.end()); // ascending order
 
     bool sim_finished = false;
-    bool check_upper_ofifos = true;
+    int drain_counter = 0;
     int n_tuples = 0;
     int n_tail_tuples = 0;
 
+    int credit_counter_a, credit_counter_b;
+    credit_counter_a = tpc * mfifo_size;
+    credit_counter_b = tpc * mfifo_size;
+
     std::ofstream log_file;
-    log_file.open("log.txt", std::ios::out);
+    log_file.open("log_credit.txt", std::ios::out);
     
-    while (!sim_finished) {
+    while (!sim_finished || drain_counter < 5) {
+        if (sim_finished) {
+            drain_counter++;
+        }
+        
         mnode.Evaluate();
         mnode.Update();
         clk.Tick();
 
-        bool is_full_a = false, is_full_b = false;
-        for (int i = 0; i < tpc; i++) {
-            if (ififos_a[i]->IsFull()) {
-                is_full_a = true;
-            }
-            if (ififos_b[i]->IsFull()) {
-                is_full_b = true;
-            }
-        }
-
-        if (!is_full_a) {
+        if (credit_counter_a >= tpc) {
             int rand_num_a = gen_rand_a() % 100;
 
-            if (counter_a < n_bundles_a && rand_num_a < 10) {
+            if (counter_a < n_bundles_a && rand_num_a < 100) {
+                credit_counter_a -= tpc;
                 bool is_tail = (counter_a == n_bundles_a - 1)? true : false;
                 bool is_valid = true;
                 for (int i = 0; i < tpc; i++) {
@@ -118,7 +128,7 @@ int main(int argc, char **argv) {
 
                     int rindex_a = index_a / n_rows;
                     int cindex_a = index_a % n_rows;
-                    int value_a = (is_tail)? 0 : (data_rand() % (n_rows + n_cols));
+                    int value_a = (is_tail)? 0 : (data_rand_a() % (n_rows + n_cols));
         
                     spmm::COOTuple *tuple_a = new(std::nothrow) spmm::COOTuple(rindex_a, cindex_a,
                                                                                value_a, is_valid, is_tail);
@@ -129,10 +139,11 @@ int main(int argc, char **argv) {
             }
         }
 
-        if (!is_full_b) {
+        if (credit_counter_b >= tpc) {
             int rand_num_b = gen_rand_b() % 100;
             
-            if (counter_b < n_bundles_b && rand_num_b < 50) {
+            if (counter_b < n_bundles_b && rand_num_b < 500) {
+                credit_counter_b -= tpc;
                 bool is_tail = (counter_b == n_bundles_b - 1)? true : false;
                 bool is_valid = true;
                 for (int i = 0; i < tpc; i++) {
@@ -140,7 +151,7 @@ int main(int argc, char **argv) {
 
                     int rindex_b = index_b / n_rows;
                     int cindex_b = index_b % n_rows;
-                    int value_b = (is_tail)? 0 : (data_rand() % (n_rows + n_cols));
+                    int value_b = (is_tail)? 0 : (data_rand_b() % (n_rows + n_cols));
         
                     spmm::COOTuple *tuple_b = new(std::nothrow) spmm::COOTuple(rindex_b, cindex_b,
                                                                                value_b, is_valid, is_tail);
@@ -151,36 +162,53 @@ int main(int argc, char **argv) {
             }
         }
 
-        int offset = (check_upper_ofifos)? 0 : tpc;
-        bool toggle_flag = false;
-        for (int i = 0; i < tpc; i++) {
-            if (!ofifos[offset + i]->IsEmpty()) {
-                spmm::COOTuple *tuple = ofifos[offset + i]->Pop();
-                // if (tuple->IsValid()) {
+        credit_counter_a += mnode_credit_out_a;
+        credit_counter_b += mnode_credit_out_b;
+
+        bool odata_ok = true;
+        for (int i = 0; i < tpc * 2; i++) {
+            if (ofifos[i]->IsEmpty()) {
+                odata_ok = false;
+            }
+        }
+        if (!ofifos[0]->IsEmpty()) {
+            if (ofifos[0]->Peek()->IsTail()) {
+                odata_ok = true;
+            }
+        }
+
+        int rand_num = get_odata_rand() % 100;
+        mnode_credit_in = 0;
+        if (rand_num < 5 && odata_ok) {
+            for (int i = 0; i < tpc * 2; i++) {
+                if (ofifos[i]->IsEmpty()) {
+                    break;
+                }
+                mnode_credit_in++;
+                spmm::COOTuple *tuple = ofifos[i]->Pop();
                 std::cout << "*** [" << n_tuples << "] tail: " << tuple->IsTail() << "\n";
-                std::cout << "ofifos[" << (offset + i) << "]: ("
+                std::cout << "ofifos[" << i << "]: ("
                           << tuple->GetRowIndex() << ", "
                           << tuple->GetColIndex() << ", "
                           << tuple->GetValue() << ")\n";
                 std::cout << "tick = " << clk.GetCurrentCycle() << "\n";
-                log_file << "ofifos[" << (offset + i) << "]: ("
+                log_file << "ofifos[" << i << "]: ("
                          << tuple->GetRowIndex() << ", "
                          << tuple->GetColIndex() << ", "
                          << tuple->GetValue() << ")\n";
-                // }
                 n_tuples++;
                 if (tuple->IsTail()) {
                     n_tail_tuples++;
                 }
-                toggle_flag = true;
             }
-        }
-        
-        if (toggle_flag) {
-            check_upper_ofifos = !check_upper_ofifos;
         }
 
         sim_finished = (n_tail_tuples >= 2 * tpc)? true : false;
+
+        if (drain_counter == 5) {
+            std::cout << "credit a = " << credit_counter_a << "\n";
+            std::cout << "credit b = " << credit_counter_b << "\n";
+        }
     }
 
     log_file.close();

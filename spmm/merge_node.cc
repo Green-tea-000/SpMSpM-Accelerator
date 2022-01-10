@@ -2,10 +2,14 @@
 
 namespace spmm {
 
-    MergeNode::MergeNode(int tpc, ClkCycle *c) :
-        n_tuples_per_cycle_(tpc),
-        clk_cycle_(c) {
-        for (int i = 0; i < tpc; i++) {
+    MergeNode::MergeNode(SpMMConfiguration &config, ClkCycle *c) : clk_cycle_(c) {
+        credit_in_ = nullptr;
+        credit_out_a_ = nullptr;
+        credit_out_b_ = nullptr;
+        n_tuples_per_cycle_ = config.GetInt("n_tuples_per_cycle");
+        int merge_fifo_size = config.GetInt("merge_fifo_size");
+        credit_counter_ = n_tuples_per_cycle_ * merge_fifo_size * 2;
+        for (int i = 0; i < n_tuples_per_cycle_; i++) {
             COOTuple *ra = new(std::nothrow) COOTuple(0, 0, 0, false, false);
             COOTuple *rb = new(std::nothrow) COOTuple(0, 0, 0, false, false);
             COOTuple *rmin = new(std::nothrow) COOTuple(0, 0, 0, false, false);
@@ -16,8 +20,9 @@ namespace spmm {
             regs_b_.push_back(rb);
             regs_min_.push_back(rmin);
         }
-        merge_network_ = new(std::nothrow) MergeNetwork(tpc, c);
+        merge_network_ = new(std::nothrow) MergeNetwork(n_tuples_per_cycle_, c);
         assert(merge_network_ != nullptr);
+        finish_flag_ = false;
         finish_counter_ = 0;
     }
     
@@ -52,6 +57,18 @@ namespace spmm {
         }
     }
 
+    void MergeNode::AddCreditIn(int *c) {
+        credit_in_ = c;
+    }
+
+    void MergeNode::AddCreditOutA(int *c) {
+        credit_out_a_ = c;
+    }
+
+    void MergeNode::AddCreditOutB(int *c) {
+        credit_out_b_ = c;
+    }
+
     void MergeNode::ConstructMergeNode() {
         int n_ififos_a, n_ififos_b, n_ofifos;
 
@@ -62,6 +79,10 @@ namespace spmm {
         assert(n_ififos_a == n_tuples_per_cycle_);
         assert(n_ififos_b == n_tuples_per_cycle_);
         assert(n_ofifos == n_tuples_per_cycle_ * 2);
+
+        assert(credit_in_ != nullptr);
+        assert(credit_out_a_ != nullptr);
+        assert(credit_out_b_ != nullptr);
 
         for (int i = 0; i < n_tuples_per_cycle_; i++) {
             merge_network_->AddInputReg(&regs_min_[i]);
@@ -122,54 +143,101 @@ namespace spmm {
             }
         }
 
+        int next_credit_out_a = 0, next_credit_out_b = 0;
+
         for (int i = 0; i < n_tuples_per_cycle_; i++) {
-            if (sel[i] == 0) {
-                if (!invalid_tuples_exist || !regs_a_[i]->IsValid()) {
-                    COOTuple *tuple_a;
-                    if (input_fifos_a_[i]->IsEmpty()) {
-                        tuple_a = new(std::nothrow) COOTuple(0, 0, 0, false, false); // bubble
-                    } else {
-                        tuple_a = input_fifos_a_[i]->Peek();
-                        // dequeue the i-th fifo in input_fifos_a_
-                        dequeue_.push_back(std::make_pair(curr_cycle, i));
-                    }
-                    // update the i-th register in regs_a_
-                    updated_regs_.push_back(std::make_pair(curr_cycle, std::make_pair(i, tuple_a)));
+            if (finish_flag_) {
+                // reset regs_a_[i] and regs_b_[i] with bubbles
+                COOTuple *tuple_a = new(std::nothrow) COOTuple(0, 0, 0, false, false); // bubble
+                COOTuple *tuple_b = new(std::nothrow) COOTuple(0, 0, 0, false, false); // bubble
+                updated_regs_.push_back(std::make_pair(curr_cycle, std::make_pair(i, tuple_a)));
+                updated_regs_.push_back(std::make_pair(curr_cycle,
+                                                       std::make_pair(n_tuples_per_cycle_+i, tuple_b)));
+                
+                // clean up the i-th fifo in input_fifos_a_
+                if (!input_fifos_a_[i]->IsEmpty()) {
+                    dequeue_.push_back(std::make_pair(curr_cycle, i));
+                    next_credit_out_a++;
+                }
+                
+                // clean up the (n_tuples_per_cycle_-1-i)-th fifo in input_fifos_b_
+                if (!input_fifos_b_[n_tuples_per_cycle_-1-i]->IsEmpty()) {
+                    dequeue_.push_back(std::make_pair(curr_cycle, 2*n_tuples_per_cycle_-1-i));
+                    next_credit_out_b++;
                 }
             } else {
-                if (!invalid_tuples_exist || !regs_b_[i]->IsValid()) {
-                    COOTuple *tuple_b;
-                    if (input_fifos_b_[n_tuples_per_cycle_-1-i]->IsEmpty()) {
-                        tuple_b = new(std::nothrow) COOTuple(0, 0, 0, false, false); // bubble
-                    } else {
-                        tuple_b = input_fifos_b_[n_tuples_per_cycle_-1-i]->Peek();
-                        // dequeue the (n_tuples_per_cycle_-1-i)-th fifo in input_fifos_b_
-                        dequeue_.push_back(std::make_pair(curr_cycle, 2*n_tuples_per_cycle_-1-i));
+                if (sel[i] == 0) {
+                    if ((!invalid_tuples_exist && credit_counter_ >= n_tuples_per_cycle_) ||
+                        (!regs_a_[i]->IsValid())) {
+                        COOTuple *tuple_a;
+                        if (input_fifos_a_[i]->IsEmpty()) {
+                            tuple_a = new(std::nothrow) COOTuple(0, 0, 0, false, false); // bubble
+                        } else {
+                            tuple_a = input_fifos_a_[i]->Peek();
+                            // dequeue the i-th fifo in input_fifos_a_
+                            dequeue_.push_back(std::make_pair(curr_cycle, i));
+                            next_credit_out_a++;
+                        }
+                        // update the i-th register in regs_a_
+                        updated_regs_.push_back(std::make_pair(curr_cycle, std::make_pair(i, tuple_a)));
                     }
-                    // update the i-th register in regs_b_
-                    updated_regs_.push_back(std::make_pair(curr_cycle,
-                                                           std::make_pair(n_tuples_per_cycle_+i, tuple_b)));
+                } else {
+                    if ((!invalid_tuples_exist && credit_counter_ >= n_tuples_per_cycle_) ||
+                        (!regs_b_[i]->IsValid())) {
+                        COOTuple *tuple_b;
+                        if (input_fifos_b_[n_tuples_per_cycle_-1-i]->IsEmpty()) {
+                            tuple_b = new(std::nothrow) COOTuple(0, 0, 0, false, false); // bubble
+                        } else {
+                            tuple_b = input_fifos_b_[n_tuples_per_cycle_-1-i]->Peek();
+                            // dequeue the (n_tuples_per_cycle_-1-i)-th fifo in input_fifos_b_
+                            dequeue_.push_back(std::make_pair(curr_cycle, 2*n_tuples_per_cycle_-1-i));
+                            next_credit_out_b++;
+                        }
+                        // update the i-th register in regs_b_
+                        updated_regs_.push_back(std::make_pair(curr_cycle,
+                                                               std::make_pair(n_tuples_per_cycle_+i, tuple_b)));
+                    }
                 }
             }
 
             // regs_min_
             COOTuple *tuple_min;
-            if (tail_tuples_exist && finish_counter_ < 2) {
+            if (finish_flag_ && finish_counter_ < 2 && credit_counter_ >= n_tuples_per_cycle_) {
                 tuple_min = new(std::nothrow) COOTuple(0, 0, 0, true, true); // tail-padding
-            } else if (invalid_tuples_exist) {
-                tuple_min = new(std::nothrow) COOTuple(0, 0, 0, false, false); // bubble
-            } else {
+            } else if (!invalid_tuples_exist && credit_counter_ >= n_tuples_per_cycle_) {
                 tuple_min = (sel[i] == 0)? regs_a_[i] : regs_b_[i];
+            } else {
+                tuple_min = new(std::nothrow) COOTuple(0, 0, 0, false, false); // bubble
             }
             updated_regs_.push_back(std::make_pair(curr_cycle,
                                                    std::make_pair(2*n_tuples_per_cycle_+i, tuple_min)));
         }
 
-        // finish_counter_
-        if (tail_tuples_exist) {
-            int next_finish_counter = (finish_counter_ == 2)? 0 : finish_counter_ + 1;
-            updated_finish_counter_.push_back(std::make_pair(curr_cycle, next_finish_counter));
+        // finish_flag_
+        if (!finish_flag_ && tail_tuples_exist) {
+            updated_finish_flag_.push_back(std::make_pair(curr_cycle, true));
+        } else if (finish_counter_ == 2) {
+            updated_finish_flag_.push_back(std::make_pair(curr_cycle, false));
         }
+
+        // finish_counter_
+        if (finish_flag_ && finish_counter_ < 2 && credit_counter_ >= n_tuples_per_cycle_) {
+            updated_finish_counter_.push_back(std::make_pair(curr_cycle, finish_counter_ + 1));
+        } else if (finish_counter_ == 2) {
+            updated_finish_counter_.push_back(std::make_pair(curr_cycle, 0));
+        }
+
+        // credit_out_a_, credit_out_b_
+        updated_credit_out_a_.push_back(std::make_pair(curr_cycle, next_credit_out_a));
+        updated_credit_out_b_.push_back(std::make_pair(curr_cycle, next_credit_out_b));
+
+        // credit_counter_
+        int next_credit_counter = credit_counter_ + (*credit_in_);
+        if ((finish_flag_ && finish_counter_ < 2 && credit_counter_ >= n_tuples_per_cycle_) ||
+            (!invalid_tuples_exist && credit_counter_ >= n_tuples_per_cycle_)) {
+            next_credit_counter -= n_tuples_per_cycle_;
+        }
+        updated_credit_counter_.push_back(std::make_pair(curr_cycle, next_credit_counter));
 
         merge_network_->Evaluate();
     }
@@ -193,6 +261,36 @@ namespace spmm {
             dequeue_.pop_front();
         }
 
+        while (!updated_credit_out_a_.empty()) {
+            std::pair<ClkCycleType, int> const &item = updated_credit_out_a_.front();
+
+            int t = item.first;
+            assert(t == curr_cycle);
+
+            *credit_out_a_ = item.second;
+            updated_credit_out_a_.pop_front();
+        }
+
+        while (!updated_credit_out_b_.empty()) {
+            std::pair<ClkCycleType, int> const &item = updated_credit_out_b_.front();
+
+            int t = item.first;
+            assert(t == curr_cycle);
+
+            *credit_out_b_ = item.second;
+            updated_credit_out_b_.pop_front();
+        }
+
+        while (!updated_credit_counter_.empty()) {
+            std::pair<ClkCycleType, int> const &item = updated_credit_counter_.front();
+
+            int t = item.first;
+            assert(t == curr_cycle);
+
+            credit_counter_ = item.second;
+            updated_credit_counter_.pop_front();
+        }
+
         while (!updated_regs_.empty()) {
             std::pair<ClkCycleType, std::pair<int, COOTuple*>> const &item = updated_regs_.front();
 
@@ -212,6 +310,16 @@ namespace spmm {
             }
 
             updated_regs_.pop_front();
+        }
+
+        while (!updated_finish_flag_.empty()) {
+            std::pair<ClkCycleType, bool> const &item = updated_finish_flag_.front();
+
+            int t = item.first;
+            assert(t == curr_cycle);
+
+            finish_flag_ = item.second;
+            updated_finish_flag_.pop_front();
         }
 
         while (!updated_finish_counter_.empty()) {
