@@ -149,34 +149,6 @@ namespace spmm {
     }
 
     void MergeTree::Evaluate() {
-        if (clk_cycle_->GetCurrentCycle() > 50294) {
-            // std::cout << "[cycle " << clk_cycle_->GetCurrentCycle() << "]\n";
-            
-            // for (int i = 0; i < (int)input_fifos_.size(); i++) {
-            //     if (!input_fifos_[i]->IsEmpty()) {
-            //         std::cout << "  input fifo " << i << " is not empty!!!!!\n";
-            //     }
-            // }
-            // for (int i = 0; i < (int)internal_fifos_.size(); i++) {
-            //     if (!internal_fifos_[i]->IsEmpty()) {
-            //         std::cout << "  internal fifo " << i << " is not empty!!!!!\n";
-            //     }
-            // }
-            // for (int i = 0; i < (int)output_fifos_.size(); i++) {
-            //     if (!output_fifos_[i]->IsEmpty()) {
-            //         std::cout << "  output fifo " << i << " is not empty!!!!!\n";
-            //     }
-            // }
-            
-            // std::cout << "  input credit = " << (*credit_in_) << "\n";
-            // for (int i = 0; i < (int)credit_internal_.size(); i++) {
-            //     std::cout << "  internal credit [" << i << "] = " << (*credit_internal_[i]) << "\n";
-            // }
-            // for (int i = 0; i < (int)credit_out_.size(); i++) {
-            //     std::cout << "  output credit [" << i << "] = " << (*credit_out_[i]) << "\n";
-            // }
-        }
-        
         int n_mnodes = merge_nodes_.size();
         for (int i = 0; i < n_mnodes; i++) {
             merge_nodes_[i]->Evaluate();
