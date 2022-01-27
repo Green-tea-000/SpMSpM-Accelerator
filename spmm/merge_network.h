@@ -32,6 +32,10 @@ namespace spmm {
         //   sel_reg_ = 1 => store output data into output_fifos_[8-15]
         int sel_reg_;
 
+        // when tail_bundle_counter_ = 2 and a new bundle (the last tail bundle) is output,
+        // sel_reg_ is reset to 0 (tail_bundle_counter_ is also reset to 0)
+        int tail_bundle_counter_;
+
         // number of tuples that can be output each cycle
         int n_tuples_per_cycle_;
 
@@ -45,6 +49,8 @@ namespace spmm {
                              std::pair<int, COOTuple*>>> new_output_data_;
 
         std::deque<std::pair<ClkCycleType, int>> updated_sel_reg_;
+
+        std::deque<std::pair<ClkCycleType, int>> updated_tail_bundle_counter_;
 
         ClkCycle *clk_cycle_;
 

@@ -60,14 +60,17 @@ namespace spmm {
 
     void MergeNode::AddCreditIn(int *c) {
         credit_in_ = c;
+        *credit_in_ = 0;
     }
 
     void MergeNode::AddCreditOutA(int *c) {
         credit_out_a_ = c;
+        *credit_out_a_ = 0;
     }
 
     void MergeNode::AddCreditOutB(int *c) {
         credit_out_b_ = c;
+        *credit_out_b_ = 0;
     }
 
     void MergeNode::ConstructMergeNode() {
@@ -168,7 +171,7 @@ namespace spmm {
                 }
             } else {
                 if (sel[i] == 0) {
-                    if ((!invalid_tuples_exist && credit_counter_ >= n_tuples_per_cycle_) ||
+                    if ((!invalid_tuples_exist && credit_counter_ >= n_tuples_per_cycle_ * 2) ||
                         (!regs_a_[i]->IsValid())) {
                         COOTuple *tuple_a;
                         if (input_fifos_a_[i]->IsEmpty()) {
@@ -183,7 +186,7 @@ namespace spmm {
                         updated_regs_.push_back(std::make_pair(curr_cycle, std::make_pair(i, tuple_a)));
                     }
                 } else {
-                    if ((!invalid_tuples_exist && credit_counter_ >= n_tuples_per_cycle_) ||
+                    if ((!invalid_tuples_exist && credit_counter_ >= n_tuples_per_cycle_ * 2) ||
                         (!regs_b_[i]->IsValid())) {
                         COOTuple *tuple_b;
                         if (input_fifos_b_[n_tuples_per_cycle_-1-i]->IsEmpty()) {
@@ -203,9 +206,10 @@ namespace spmm {
 
             // regs_min_
             COOTuple *tuple_min;
-            if (finish_flag_ && finish_counter_ < 2 && credit_counter_ >= n_tuples_per_cycle_) {
+            if (finish_flag_ && finish_counter_ < 2 && credit_counter_ >= n_tuples_per_cycle_ * 2) {
                 tuple_min = new(std::nothrow) COOTuple(0, 0, 0, true, true); // tail-padding
-            } else if (!invalid_tuples_exist && credit_counter_ >= n_tuples_per_cycle_) {
+            } else if (!invalid_tuples_exist && !tail_tuples_exist &&
+                       credit_counter_ >= n_tuples_per_cycle_ * 2) {
                 tuple_min = (sel[i] == 0)? regs_a_[i] : regs_b_[i];
             } else {
                 tuple_min = new(std::nothrow) COOTuple(0, 0, 0, false, false); // bubble
@@ -222,7 +226,7 @@ namespace spmm {
         }
 
         // finish_counter_
-        if (finish_flag_ && finish_counter_ < 2 && credit_counter_ >= n_tuples_per_cycle_) {
+        if (finish_flag_ && finish_counter_ < 2 && credit_counter_ >= n_tuples_per_cycle_ * 2) {
             updated_finish_counter_.push_back(std::make_pair(curr_cycle, finish_counter_ + 1));
         } else if (finish_counter_ == 2) {
             updated_finish_counter_.push_back(std::make_pair(curr_cycle, 0));
@@ -234,8 +238,8 @@ namespace spmm {
 
         // credit_counter_
         int next_credit_counter = credit_counter_ + (*credit_in_);
-        if ((finish_flag_ && finish_counter_ < 2 && credit_counter_ >= n_tuples_per_cycle_) ||
-            (!invalid_tuples_exist && credit_counter_ >= n_tuples_per_cycle_)) {
+        if ((finish_flag_ && finish_counter_ < 2 && credit_counter_ >= n_tuples_per_cycle_ * 2) ||
+            (!invalid_tuples_exist && !tail_tuples_exist && credit_counter_ >= n_tuples_per_cycle_ * 2)) {
             next_credit_counter -= n_tuples_per_cycle_;
         }
         updated_credit_counter_.push_back(std::make_pair(curr_cycle, next_credit_counter));

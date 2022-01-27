@@ -15,6 +15,7 @@ namespace spmm {
             pipeline_regs_.push_back(preg);
         }
         sel_reg_ = 0;
+        tail_bundle_counter_ = 0;
     }
 
     MergeNetwork::~MergeNetwork() {
@@ -113,9 +114,20 @@ namespace spmm {
             }
         }
         if (is_valid_bundle) {
-            // current sel_reg_ = 0 => next sel_reg_ = 1
-            // current sel_reg_ = 1 => next sel_reg_ = 0
-            updated_sel_reg_.push_back(std::make_pair(curr_cycle, 1 - sel_reg_));
+            // if tail_bundle_counter_ < 2 then
+            //   current sel_reg_ = 0 => next sel_reg_ = 1
+            //   current sel_reg_ = 1 => next sel_reg_ = 0
+            // otherwise
+            //   next sel_reg_ = 0 (reset sel_reg_ to 0)
+            int next_sel_reg_ = (tail_bundle_counter_ < 2)? 1 - sel_reg_ : 0;
+            updated_sel_reg_.push_back(std::make_pair(curr_cycle, next_sel_reg_));
+        }
+
+        COOTuple *last_stage_last_preg = pipeline_regs_[n_tuples_per_cycle_ * n_stages_ - 1];
+        bool is_tail_bundle = is_valid_bundle && last_stage_last_preg->IsTail();
+        if (is_tail_bundle) {
+            int next_tail_bundle_counter = (tail_bundle_counter_ < 2)? tail_bundle_counter_ + 1 : 0;
+            updated_tail_bundle_counter_.push_back(std::make_pair(curr_cycle, next_tail_bundle_counter));
         }
     }
 
@@ -148,6 +160,17 @@ namespace spmm {
             sel_reg_ = item.second;
 
             updated_sel_reg_.pop_front();
+        }
+
+        while (!updated_tail_bundle_counter_.empty()) {
+            std::pair<ClkCycleType, int> const &item = updated_tail_bundle_counter_.front();
+
+            int t = item.first;
+            assert(t == curr_cycle);
+
+            tail_bundle_counter_ = item.second;
+
+            updated_tail_bundle_counter_.pop_front();
         }
     }
 
