@@ -3,7 +3,7 @@
 namespace spmm {
 
     MergeTree::MergeTree(SpMMConfiguration &config, ClkCycle *c) : clk_cycle_(c) {
-        n_input_sequences_ = config.GetInt("n_tuples_per_cycle");
+        n_input_sequences_ = config.GetInt("n_ways_merge_tree");
         
         int n_stages = (int) std::log2((float)n_input_sequences_);
         // n_input_sequences_ must be a power of 2

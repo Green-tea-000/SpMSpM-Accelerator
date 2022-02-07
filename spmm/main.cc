@@ -23,7 +23,7 @@ int main(int argc, char **argv) {
     // ============================
     int n_rows = cf.GetInt("n_rows");
     int n_cols = cf.GetInt("n_cols");
-    int n_sorted_sequences = cf.GetInt("n_tuples_per_cycle");
+    int n_sorted_sequences = cf.GetInt("n_ways_merge_tree");
     int mfifo_size = cf.GetInt("merge_fifo_size");
     
     spmm::ClkCycle clk;
