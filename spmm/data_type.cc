@@ -32,4 +32,23 @@ namespace spmm {
         return tail_;
     }
 
+    IndexValue::IndexValue(int index, MatrixDataType value, bool tail)
+        : index_(index),
+          value_(value),
+          tail_(tail) {
+        assert(index >= 0);
+    }
+
+    int IndexValue::GetIndex() {
+        return index_;
+    }
+
+    MatrixDataType IndexValue::GetValue() {
+        return value_;
+    }
+
+    bool IndexValue::IsTail() {
+        return tail_;
+    }
+
 } // name space spmm

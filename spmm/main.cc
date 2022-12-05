@@ -4,6 +4,7 @@
 #include "clk_cycle.h"
 #include "merge_fifo.h"
 #include "merge_tree.h"
+// #include "input_controller_a.h"
 #include <algorithm> // for debugging
 #include <random> // for debugging
 #include <fstream> // for debugging
@@ -20,13 +21,121 @@ int main(int argc, char **argv) {
     cf.ParseFile(cf_filename);
     cf.Print();
 
-    // ============================
     int n_rows = cf.GetInt("n_rows");
     int n_cols = cf.GetInt("n_cols");
+
+    spmm::ClkCycle clk;
+
+    
+    // ///// start of testing input port controllers (on-going)
+    
+    // int dram_bus_width = cf.GetInt("dram_bus_width");
+    // int rptr_width = cf.GetInt("row_pointer_width");
+    // int cind_width = cf.GetInt("col_index_width");
+    // int val_width = cf.GetInt("value_width");
+    // int rptr_bundle_size = dram_bus_width / rptr_width;
+    // int cindval_bundle_size = dram_bus_width / (cind_width + val_width);
+    
+    // spmm::FIFO<spmm::DataBundle<int> *> ififo_rpointer(64);
+    // spmm::FIFO<spmm::DataBundle<spmm::IndexValue *> *> ififo_cindval(64);
+
+    // std::vector<spmm::FIFO<int> *> ofifos_rindex;
+    // std::vector<spmm::FIFO<spmm::IndexValue *> *> ofifos_cindval;
+
+    // int n_ways_merge_tree = cf.GetInt("n_ways_merge_tree");
+
+    // for (int i = 0; i < n_ways_merge_tree; i++) {
+    //     spmm::FIFO<int> *frow = new(std::nothrow) spmm::FIFO<int>(64);
+    //     spmm::FIFO<spmm::IndexValue *> *fcindval = new(std::nothrow) spmm::FIFO<spmm::IndexValue *>(64);
+
+    //     assert(frow != nullptr);
+    //     assert(fcindval != nullptr);
+
+    //     ofifos_rindex.push_back(frow);
+    //     ofifos_cindval.push_back(fcindval);
+    // }
+
+    // bool oflowctrl_rpointer;
+    // bool oflowctrl_cindval;
+    
+    // spmm::InputControllerA ipca(cf, &clk);
+    // ipca.AddInputFIFORowPointer(&ififo_rpointer);
+    // ipca.AddInputFIFOColIndexValue(&ififo_cindval);
+    // for (int i = 0; i < n_ways_merge_tree; i++) {
+    //     ipca.AddOutputFIFORowIndex(ofifos_rindex[i]);
+    //     ipca.AddOutputFIFOColIndexValue(ofifos_cindval[i]);
+    // }
+    // ipca.AddOutputFlowCtrlRowPointer(&oflowctrl_rpointer);
+    // ipca.AddOutputFlowCtrlColIndexValue(&oflowctrl_cindval);
+    // ipca.InitCheck();
+
+    // int nnz_per_row_max = n_rows / 3;
+    // std::vector<int> csr_rpointer;
+    // std::vector<std::pair<int, int>> csr_cindval;
+
+    // std::mt19937 rptr_rand;
+    // std::mt19937 cindval_rand;
+    // rptr_rand.seed(2003);
+    // cindval_rand.seed(2007);
+
+    // // create a random sparse matrix stored in CSR format
+    // int rptr = 0;
+    // for (int i = 0; i <= n_rows; i++) {
+    //     csr_rpointer.push_back(rptr);
+    //     if (i < n_rows) {
+    //         int nnz = rptr_rand() % nnz_per_row_max;
+    //         rptr += nnz;
+
+    //         if (nnz > 0) {
+    //             std::vector<int> cind;
+    //             for (int j = 0; j < nnz; j++) {
+    //                 int c = cindval_rand() % n_cols;
+    //                 cind.push_back(c);
+    //             }
+    //             std::sort(cind.begin(), cind.end()); // ascending order
+    //             for (int j = 0; j < nnz; j++) {
+    //                 int val = cindval_rand() % (n_rows + n_cols);
+    //                 csr_cindval.push_back(std::make_pair(cind[j], val));
+    //             }
+    //         }
+    //     }
+    // }
+    // std::cout << "generated a sparse matrix with " << rptr << " elements\n";
+    // std::cout << "  rowptr: ";
+    // for (int i = 0; i <= n_rows; i++) {
+    //     std::cout << csr_rpointer[i] << " ";
+    // }
+    // std::cout << "\n";
+    // std::cout << "  colindval: ";
+    // for (int i = 0; i < rptr; i++) {
+    //     std::cout << "(" << csr_cindval[i].first << ", " << csr_cindval[i].second << ") ";
+    // }
+    // std::cout << "\n";
+
+    // int rptr_counter = 0;
+    // int cindval_counter = 0;
+    
+    // int rptr_fcredit_counter = 64;
+    // int cindval_fcredit_counter = 64;
+
+    // while (1) {
+    //     ipca.Evaluate();
+    //     ipca.Update();
+    //     clk.Tick();
+
+    //     if (rptr_fcredit_counter > 0) {
+
+    //     }
+    // }
+
+    // exit(EXIT_SUCCESS);
+    
+    // ///// end of testing input port controllers (on-going)
+    
+    
     int n_sorted_sequences = cf.GetInt("n_ways_merge_tree");
     int mfifo_size = cf.GetInt("merge_fifo_size");
     
-    spmm::ClkCycle clk;
     std::vector<spmm::MergeFIFO *> ififos;
     std::vector<spmm::MergeFIFO *> ofifos;
     int icredit = 0;
