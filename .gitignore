@@ -8,7 +8,7 @@ test/spma/simv
 test/spma/simv.daidir/
 test/spma/ucli.key
 test/spma/waveform.vcd
-sim/spmm/main
-sim/spmm/params
-sim/spmm/obj/
-sim/spmm/log*
+sim/spmspm/main
+sim/spmspm/params
+sim/spmspm/obj/
+sim/spmspm/log*
