@@ -9,7 +9,7 @@
 #include <cctype>
 #include <algorithm>
 
-namespace spmm {
+namespace spmspm {
 
     class Configuration {
     private:
@@ -33,6 +33,6 @@ namespace spmm {
         void Print();
     };
 
-} // name space spmm
+} // name space spmspm
 
 #endif // !__CONFIG__

@@ -4,11 +4,11 @@
 #include <deque>
 #include <cassert>
 #include "data_type.h"
-#include "spmm_config.h"
+#include "spmspm_config.h"
 #include "merge_fifo.h"
 #include "merge_network.h"
 
-namespace spmm {
+namespace spmspm {
 
     enum MergeNodeFIFOType {
         kMergeNodeFIFOInA,
@@ -60,7 +60,7 @@ namespace spmm {
         ClkCycle *clk_cycle_;
 
     public:
-        MergeNode(SpMMConfiguration &config, int tpc, ClkCycle *c);
+        MergeNode(SpMSpMConfiguration &config, int tpc, ClkCycle *c);
         ~MergeNode();
 
         void AddFIFO(MergeFIFO *fifo, MergeNodeFIFOType ftype);
@@ -73,6 +73,6 @@ namespace spmm {
         void Update();
     };
 
-} // name space spmm
+} // name space spmspm
 
 #endif // !__MERGE_NODE__

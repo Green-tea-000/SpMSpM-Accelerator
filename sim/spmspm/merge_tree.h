@@ -3,7 +3,7 @@
 
 #include "merge_node.h"
 
-namespace spmm {
+namespace spmspm {
     class MergeTree {
     private:
         // number of input sequences
@@ -92,7 +92,7 @@ namespace spmm {
         ClkCycle *clk_cycle_;
 
     public:
-        MergeTree(SpMMConfiguration &config, ClkCycle *c);
+        MergeTree(SpMSpMConfiguration &config, ClkCycle *c);
         ~MergeTree();
 
         void AddInputFIFO(MergeFIFO *fifo);
@@ -105,6 +105,6 @@ namespace spmm {
         void Update();
     };
 
-} // name space spmm
+} // name space spmspm
 
 #endif // !__MERGE_TREE__

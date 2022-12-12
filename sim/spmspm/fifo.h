@@ -4,7 +4,7 @@
 #include <deque>
 #include <cassert>
 
-namespace spmm {
+namespace spmspm {
 
     template <class T>
     class FIFO {
@@ -67,6 +67,6 @@ namespace spmm {
         }
     };
 
-} // name space spmm
+} // name space spmspm
 
 #endif // !__FIFO__

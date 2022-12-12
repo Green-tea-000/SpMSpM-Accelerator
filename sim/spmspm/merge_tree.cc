@@ -1,8 +1,8 @@
 #include "merge_tree.h"
 
-namespace spmm {
+namespace spmspm {
 
-    MergeTree::MergeTree(SpMMConfiguration &config, ClkCycle *c) : clk_cycle_(c) {
+    MergeTree::MergeTree(SpMSpMConfiguration &config, ClkCycle *c) : clk_cycle_(c) {
         n_input_sequences_ = config.GetInt("n_ways_merge_tree");
         
         int n_stages = (int) std::log2((float)n_input_sequences_);
@@ -162,4 +162,4 @@ namespace spmm {
         }
     }
     
-} // name space spmm
+} // name space spmspm

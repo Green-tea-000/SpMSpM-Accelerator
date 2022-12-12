@@ -1,8 +1,8 @@
 #include "input_controller_a.h"
 
-namespace spmm {
+namespace spmspm {
 
-    InputControllerA::InputControllerA(SpMMConfiguration &config, ClkCycle *c) : clk_cycle_(c) {
+    InputControllerA::InputControllerA(SpMSpMConfiguration &config, ClkCycle *c) : clk_cycle_(c) {
         n_rows_ = config.GetInt("n_rows");
         
         int dram_bus_width = config.GetInt("dram_bus_width");
@@ -564,4 +564,4 @@ namespace spmm {
         }
     }
 
-} // name space spmm
+} // name space spmspm

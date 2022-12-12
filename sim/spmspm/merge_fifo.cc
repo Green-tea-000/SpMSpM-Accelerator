@@ -1,8 +1,8 @@
 #include "merge_fifo.h"
 
-namespace spmm {
+namespace spmspm {
 
-    MergeFIFO::MergeFIFO(SpMMConfiguration &config) {
+    MergeFIFO::MergeFIFO(SpMSpMConfiguration &config) {
         int merge_fifo_size;
         merge_fifo_size = config.GetInt("merge_fifo_size");
         size_ = merge_fifo_size;
@@ -55,4 +55,4 @@ namespace spmm {
         }
     }
 
-} // name space spmm
+} // name space spmspm

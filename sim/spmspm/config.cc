@@ -1,6 +1,6 @@
 #include "config.h"
 
-namespace spmm {
+namespace spmspm {
 
     bool Configuration::IsSpaceStr(std::string const &str) {
         int len = str.length();
@@ -196,4 +196,4 @@ namespace spmm {
         std::cout << "\n";
     }
 
-} // name space spmm
+} // name space spmspm

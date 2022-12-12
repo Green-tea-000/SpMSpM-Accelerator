@@ -1,6 +1,6 @@
 #include "data_type.h"
 
-namespace spmm {
+namespace spmspm {
 
     COOTuple::COOTuple(int rindex, int cindex, MatrixDataType value, bool valid, bool tail)
         : row_index_(rindex),
@@ -51,4 +51,4 @@ namespace spmm {
         return tail_;
     }
 
-} // name space spmm
+} // name space spmspm

@@ -1,6 +1,6 @@
 #include "cas.h"
 
-namespace spmm {
+namespace spmspm {
 
     CAS::CAS(COOTuple **in1, COOTuple **in2, COOTuple **out1, COOTuple **out2, ClkCycle *c) :
         input_reg1_(in1),
@@ -113,4 +113,4 @@ namespace spmm {
         }
     }
 
-} // name space spmm
+} // name space spmspm

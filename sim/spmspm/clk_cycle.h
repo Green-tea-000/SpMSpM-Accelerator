@@ -3,7 +3,7 @@
 
 #include <cassert>
 
-namespace spmm {
+namespace spmspm {
 
     typedef long long ClkCycleType;
 
@@ -20,6 +20,6 @@ namespace spmm {
         void Reset();
     };
 
-} // name space spmm
+} // name space spmspm
 
 #endif // !__CLK_CYCLE__

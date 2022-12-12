@@ -1,8 +1,8 @@
 #include "merge_node.h"
 
-namespace spmm {
+namespace spmspm {
 
-    MergeNode::MergeNode(SpMMConfiguration &config, int tpc, ClkCycle *c) :
+    MergeNode::MergeNode(SpMSpMConfiguration &config, int tpc, ClkCycle *c) :
         n_tuples_per_cycle_(tpc),
         clk_cycle_(c) {
         credit_in_ = nullptr;
@@ -340,5 +340,5 @@ namespace spmm {
         merge_network_->Update();
     }
 
-} // name space spmm
+} // name space spmspm
 

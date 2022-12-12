@@ -11,7 +11,7 @@
 #include "merge_fifo.h"
 
 
-namespace spmm {
+namespace spmspm {
 
     class MergeNetwork {
     private:
@@ -66,6 +66,6 @@ namespace spmm {
         void Update();
     };
 
-} // name space spmm
+} // name space spmspm
 
 #endif // !__MERGE_NETWORK__

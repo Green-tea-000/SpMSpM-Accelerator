@@ -1,6 +1,6 @@
 #include "clk_cycle.h"
 
-namespace spmm {
+namespace spmspm {
 
     ClkCycle::ClkCycle() {
         cycle_ = 0;
@@ -18,5 +18,5 @@ namespace spmm {
         cycle_ = 0;
     }
 
-} // name space spmm
+} // name space spmspm
 

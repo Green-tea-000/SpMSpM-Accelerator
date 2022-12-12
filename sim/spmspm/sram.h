@@ -4,7 +4,7 @@
 #include <cassert>
 #include <vector>
 
-namespace spmm {
+namespace spmspm {
     template <class T>
     class SRAM {
     private:
@@ -17,6 +17,6 @@ namespace spmm {
         void Write(int addr, T data);
         T Read(int addr);
     };
-} // name space spmm
+} // name space spmspm
 
 #endif // !__SRAM__

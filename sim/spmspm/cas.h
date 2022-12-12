@@ -9,7 +9,7 @@
 #include "clk_cycle.h"
 
 
-namespace spmm {
+namespace spmspm {
 
     enum CASDataRegID {
         kCASPipelineReg1,
@@ -46,6 +46,6 @@ namespace spmm {
         void Update();
     };
 
-} // name space spmm
+} // name space spmspm
 
 #endif // !__CAS__

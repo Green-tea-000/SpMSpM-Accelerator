@@ -1,7 +1,7 @@
 #include "merge_network.h"
 
 
-namespace spmm {
+namespace spmspm {
 
     MergeNetwork::MergeNetwork(int tpc, ClkCycle *c) :
         n_tuples_per_cycle_(tpc),
@@ -174,4 +174,4 @@ namespace spmm {
         }
     }
 
-} // name space spmm
+} // name space spmspm

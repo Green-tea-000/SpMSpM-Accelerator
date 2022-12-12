@@ -1,6 +1,6 @@
 #include "fifo.h"
 
-namespace spmm {
+namespace spmspm {
 
     template <class T>
     FIFO<T>::FIFO(int len) : size_(len) {
@@ -61,4 +61,4 @@ namespace spmm {
         }
     }
 
-} // name space spmm
+} // name space spmspm

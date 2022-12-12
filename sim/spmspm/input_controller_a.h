@@ -4,12 +4,12 @@
 #include <vector>
 #include <deque>
 #include <cassert>
-#include "spmm_config.h"
+#include "spmspm_config.h"
 #include "clk_cycle.h"
 #include "data_type.h"
 #include "fifo.h"
 
-namespace spmm {
+namespace spmspm {
 
     class InputControllerA {
     private:
@@ -104,7 +104,7 @@ namespace spmm {
         ClkCycle *clk_cycle_;
 
     public:
-        InputControllerA(SpMMConfiguration &config, ClkCycle *c);
+        InputControllerA(SpMSpMConfiguration &config, ClkCycle *c);
 
         void AddInputFIFORowPointer(FIFO<DataBundle<int> *> *fifo);
         void AddInputFIFOColIndexValue(FIFO<DataBundle<IndexValue *> *> *fifo);
@@ -123,6 +123,6 @@ namespace spmm {
         void Update();
     };
 
-} // name space spmm
+} // name space spmspm
 
 #endif // !__INPUT_CONTROLLER_A__

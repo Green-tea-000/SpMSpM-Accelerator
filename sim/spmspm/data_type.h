@@ -4,7 +4,7 @@
 #include <vector>
 #include <cassert>
 
-namespace spmm {
+namespace spmspm {
 
     typedef int MatrixDataType;
 
@@ -87,6 +87,6 @@ namespace spmm {
         }
     };
 
-} // name space spmm
+} // name space spmspm
 
 #endif // !__DATA_TYPE__

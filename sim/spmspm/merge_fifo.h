@@ -4,9 +4,9 @@
 #include <deque>
 #include <cassert>
 #include "data_type.h"
-#include "spmm_config.h"
+#include "spmspm_config.h"
 
-namespace spmm {
+namespace spmspm {
 
     class MergeFIFO {
     private:
@@ -14,7 +14,7 @@ namespace spmm {
         int size_;
 
     public:
-        MergeFIFO(SpMMConfiguration &config);
+        MergeFIFO(SpMSpMConfiguration &config);
         ~MergeFIFO() {};
         int GetOccupancy();
         bool IsEmpty();
@@ -25,6 +25,6 @@ namespace spmm {
         void PeekMultipleElements(int n_elements, COOTuple *a[]);
     };
 
-} // name space spmm
+} // name space spmspm
 
 #endif // !__MERGE_FIFO__

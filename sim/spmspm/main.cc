@@ -1,5 +1,5 @@
 #include "config.h"
-#include "spmm_config.h"
+#include "spmspm_config.h"
 #include "data_type.h"
 #include "clk_cycle.h"
 #include "merge_fifo.h"
@@ -10,7 +10,7 @@
 #include <fstream> // for debugging
 
 int main(int argc, char **argv) {
-    spmm::SpMMConfiguration cf;
+    spmspm::SpMSpMConfiguration cf;
 
     if (argc < 2) {
         std::cout << "usage: " << argv[0] << " <configuration file>" << "\n";
@@ -24,7 +24,7 @@ int main(int argc, char **argv) {
     int n_rows = cf.GetInt("n_rows");
     int n_cols = cf.GetInt("n_cols");
 
-    spmm::ClkCycle clk;
+    spmspm::ClkCycle clk;
 
     
     // ///// start of testing input port controllers (on-going)
@@ -36,17 +36,17 @@ int main(int argc, char **argv) {
     // int rptr_bundle_size = dram_bus_width / rptr_width;
     // int cindval_bundle_size = dram_bus_width / (cind_width + val_width);
     
-    // spmm::FIFO<spmm::DataBundle<int> *> ififo_rpointer(64);
-    // spmm::FIFO<spmm::DataBundle<spmm::IndexValue *> *> ififo_cindval(64);
+    // spmspm::FIFO<spmspm::DataBundle<int> *> ififo_rpointer(64);
+    // spmspm::FIFO<spmspm::DataBundle<spmspm::IndexValue *> *> ififo_cindval(64);
 
-    // std::vector<spmm::FIFO<int> *> ofifos_rindex;
-    // std::vector<spmm::FIFO<spmm::IndexValue *> *> ofifos_cindval;
+    // std::vector<spmspm::FIFO<int> *> ofifos_rindex;
+    // std::vector<spmspm::FIFO<spmspm::IndexValue *> *> ofifos_cindval;
 
     // int n_ways_merge_tree = cf.GetInt("n_ways_merge_tree");
 
     // for (int i = 0; i < n_ways_merge_tree; i++) {
-    //     spmm::FIFO<int> *frow = new(std::nothrow) spmm::FIFO<int>(64);
-    //     spmm::FIFO<spmm::IndexValue *> *fcindval = new(std::nothrow) spmm::FIFO<spmm::IndexValue *>(64);
+    //     spmspm::FIFO<int> *frow = new(std::nothrow) spmspm::FIFO<int>(64);
+    //     spmspm::FIFO<spmspm::IndexValue *> *fcindval = new(std::nothrow) spmspm::FIFO<spmspm::IndexValue *>(64);
 
     //     assert(frow != nullptr);
     //     assert(fcindval != nullptr);
@@ -58,7 +58,7 @@ int main(int argc, char **argv) {
     // bool oflowctrl_rpointer;
     // bool oflowctrl_cindval;
     
-    // spmm::InputControllerA ipca(cf, &clk);
+    // spmspm::InputControllerA ipca(cf, &clk);
     // ipca.AddInputFIFORowPointer(&ififo_rpointer);
     // ipca.AddInputFIFOColIndexValue(&ififo_cindval);
     // for (int i = 0; i < n_ways_merge_tree; i++) {
@@ -136,14 +136,14 @@ int main(int argc, char **argv) {
     int n_sorted_sequences = cf.GetInt("n_ways_merge_tree");
     int mfifo_size = cf.GetInt("merge_fifo_size");
     
-    std::vector<spmm::MergeFIFO *> ififos;
-    std::vector<spmm::MergeFIFO *> ofifos;
+    std::vector<spmspm::MergeFIFO *> ififos;
+    std::vector<spmspm::MergeFIFO *> ofifos;
     int icredit = 0;
     std::vector<int> ocredit;
 
     for (int i = 0; i < n_sorted_sequences * 2; i++) {
-        spmm::MergeFIFO *fin = new(std::nothrow) spmm::MergeFIFO(cf);
-        spmm::MergeFIFO *fout = new(std::nothrow) spmm::MergeFIFO(cf);
+        spmspm::MergeFIFO *fin = new(std::nothrow) spmspm::MergeFIFO(cf);
+        spmspm::MergeFIFO *fout = new(std::nothrow) spmspm::MergeFIFO(cf);
 
         assert(fin != nullptr);
         assert(fout != nullptr);
@@ -156,7 +156,7 @@ int main(int argc, char **argv) {
         ocredit.push_back(0);
     }
 
-    spmm::MergeTree mtree(cf, &clk);
+    spmspm::MergeTree mtree(cf, &clk);
     for (int i = 0; i < n_sorted_sequences * 2; i++) {
         mtree.AddInputFIFO(ififos[i]);
         mtree.AddOutputFIFO(ofifos[i]);
@@ -248,7 +248,7 @@ int main(int argc, char **argv) {
                             
                             int value = (is_tail)? 0 : (data_rand[i]() % (n_rows + n_cols));
         
-                            spmm::COOTuple *tuple = new(std::nothrow) spmm::COOTuple(rindex, cindex,
+                            spmspm::COOTuple *tuple = new(std::nothrow) spmspm::COOTuple(rindex, cindex,
                                                                                      value, is_valid,
                                                                                      is_tail);
                             assert(tuple != nullptr);
@@ -290,7 +290,7 @@ int main(int argc, char **argv) {
                     }
                     icredit++;
                     
-                    spmm::COOTuple *tuple = ofifos[i]->Pop();
+                    spmspm::COOTuple *tuple = ofifos[i]->Pop();
                     int tuple_row = tuple->GetRowIndex();
                     int tuple_col = tuple->GetColIndex();
                     int tuple_index = tuple_row * n_rows + tuple_col;

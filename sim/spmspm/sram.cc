@@ -1,6 +1,6 @@
 #include "sram.h"
 
-namespace spmm {
+namespace spmspm {
     
     template <class T>
     SRAM<T>::SRAM(int n) : size_(n) {
@@ -25,5 +25,5 @@ namespace spmm {
         return mem_[addr];
     }
     
-} // name space spmm
+} // name space spmspm
 
