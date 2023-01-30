@@ -1,10 +1,14 @@
 #########################################################################
-# step 1: create vivado project and add design sources
+set IP_DIR "vivado_ip"
+
+
+#########################################################################
+# step 1: create vivado project and add source files
 
 # create ip project with part name in command line argvs
 create_project krnl_mt ./krnl_mt -part [lindex $argv 0]
 
-# add design sources into project
+# RTL code
 add_files -norecurse {
     ../axis_interface.sv
     ../cas.v
@@ -18,12 +22,16 @@ add_files -norecurse {
     ../merge_tree_wrapper.sv
     ../mux_2to1.v
     ../sync_fifo.v
-    ../ip_generation/clk_wiz_0/clk_wiz_0.xci
-    ../ip_generation/axil_clk_converter/axil_clk_converter.xci
-    ../ip_generation/axis_clk_converter_slv/axis_clk_converter_slv.xci
-    ../ip_generation/axis_clk_converter_mst/axis_clk_converter_mst.xci
-    ../krnl_mt.xdc
 }
+
+# IPs
+add_files -norecurse ../${IP_DIR}/clk_wiz_0/clk_wiz_0.xci
+add_files -norecurse ../${IP_DIR}/axil_clk_converter/axil_clk_converter.xci
+add_files -norecurse ../${IP_DIR}/axis_clk_converter_slv/axis_clk_converter_slv.xci
+add_files -norecurse ../${IP_DIR}/axis_clk_converter_mst/axis_clk_converter_mst.xci
+
+# constraints
+add_files -norecurse ../krnl_mt.xdc
 
 update_compile_order -fileset sources_1
 

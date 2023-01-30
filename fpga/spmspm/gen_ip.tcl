@@ -1,3 +1,7 @@
+##### output directory
+set IP_DIR "vivado_ip"
+
+
 ##### device
 set_part [lindex $argv 0]
 
@@ -8,7 +12,7 @@ create_ip -name clk_wiz \
     -library ip \
     -version 6.0 \
     -module_name clk_wiz_0 \
-    -dir ./ip_generation
+    -dir ./${IP_DIR}
 
 set_property -dict [list \
                         CONFIG.USE_PHASE_ALIGNMENT {false} \
@@ -20,7 +24,7 @@ set_property -dict [list \
                         CONFIG.RESET_PORT {resetn}] \
     [get_ips clk_wiz_0]
 
-generate_target all [get_files ./ip_generation/clk_wiz_0/clk_wiz_0.xci]
+generate_target all [get_files ./${IP_DIR}/clk_wiz_0/clk_wiz_0.xci]
 
 
 ##### clock synchronizer for axi lite signals
@@ -29,7 +33,7 @@ create_ip -name axi_clock_converter \
     -library ip \
     -version 2.1 \
     -module_name axil_clk_converter \
-    -dir ./ip_generation
+    -dir ./${IP_DIR}
 
 set_property -dict [list \
                         CONFIG.PROTOCOL {AXI4LITE} \
@@ -44,7 +48,7 @@ set_property -dict [list \
                         CONFIG.BUSER_WIDTH {0}] \
     [get_ips axil_clk_converter]
 
-generate_target all [get_files ./ip_generation/axil_clk_converter/axil_clk_converter.xci]
+generate_target all [get_files ./${IP_DIR}/axil_clk_converter/axil_clk_converter.xci]
 
 
 ##### clock synchronizer for axi stream signals (input data)
@@ -53,7 +57,7 @@ create_ip -name axis_clock_converter \
     -library ip \
     -version 1.1 \
     -module_name axis_clk_converter_slv \
-    -dir ./ip_generation
+    -dir ./${IP_DIR}
 
 set_property -dict [list \
                         CONFIG.TDATA_NUM_BYTES {13} \
@@ -61,7 +65,7 @@ set_property -dict [list \
                         CONFIG.SYNCHRONIZATION_STAGES {3}] \
     [get_ips axis_clk_converter_slv]
 
-generate_target all [get_files ./ip_generation/axis_clk_converter_slv/axis_clk_converter_slv.xci]
+generate_target all [get_files ./${IP_DIR}/axis_clk_converter_slv/axis_clk_converter_slv.xci]
 
 
 ##### clock synchronizer for axi stream signals (output data)
@@ -70,7 +74,7 @@ create_ip -name axis_clock_converter \
     -library ip \
     -version 1.1 \
     -module_name axis_clk_converter_mst \
-    -dir ./ip_generation
+    -dir ./${IP_DIR}
 
 set_property -dict [list \
                         CONFIG.TDATA_NUM_BYTES {98} \
@@ -78,5 +82,5 @@ set_property -dict [list \
                         CONFIG.SYNCHRONIZATION_STAGES {3}] \
     [get_ips axis_clk_converter_mst]
 
-generate_target all [get_files ./ip_generation/axis_clk_converter_mst/axis_clk_converter_mst.xci]
+generate_target all [get_files ./${IP_DIR}/axis_clk_converter_mst/axis_clk_converter_mst.xci]
 

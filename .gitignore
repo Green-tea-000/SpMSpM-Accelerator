@@ -22,3 +22,5 @@ fpga/spmspm/datagen/mtdata/
 fpga/spmspm/datagen/merge_tree_sim
 fpga/spmspm/vivado_ip/
 fpga/spmspm/vivado_krnl/
+fpga/spmspm/*.xml
+fpga/spmspm/*.xo

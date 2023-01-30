@@ -164,7 +164,7 @@ module KrnlMT #(
 
 
     clk_wiz_0 clkgen_accel (
-                            .clk_in1(ap_clk)
+                            .clk_in1(ap_clk),
                             .clk_out1(ap_clk_2),
                             .locked(pll_locked));
 
