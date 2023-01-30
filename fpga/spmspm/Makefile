@@ -23,16 +23,20 @@ clean:
 
 
 ##### FPGA implementation
+VIVADO_BIN := /tools/Xilinx/Vivado/2022.2/bin/vivado
+IP_DIR := vivado_ip
+KRNL_DIR := vivado_krnl
+
 PART := xcu55c-fsvh2892-2L-e
 PLATFORM := xilinx_u55c_gen3x16_xdma_3_202210_1
 
 gen_ip:
-	rm -rf ip_generation
-	mkdir ip_generation
-	vivado -mode batch -source ./gen_ip.tcl -tclargs $(PART)
+	rm -rf $(IP_DIR)
+	mkdir $(IP_DIR)
+	$(VIVADO_BIN) -mode batch -source ./gen_ip.tcl -tclargs $(PART) -log $(IP_DIR)/vivado.log -journal $(IP_DIR)/vivado.jou
 
 pack_kernel:
-	rm -rf vivado_pack_krnl_project
-	mkdir vivado_pack_krnl_project
-	cd vivado_pack_krnl_project
-	vivado -mode batch -source ../pack_kernel.tcl -tclargs $(PART)
+	rm -rf $(KRNL_DIR)
+	mkdir $(KRNL_DIR)
+	cd $(KRNL_DIR)
+	$(VIVADO_BIN) -mode batch -source ../pack_kernel.tcl -tclargs $(PART) -log vivado.log -journal vivado.jou
