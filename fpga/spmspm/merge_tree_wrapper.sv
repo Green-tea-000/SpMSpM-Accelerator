@@ -32,9 +32,9 @@ module MergeTreeWrapper #(
     wire [N_WAYS*MT_O_CREDIT_WIDTH-1 : 0] mt_credit_out;
 
     wire                                  fs_wen;
-    wire [N_WAYS*DATA_WIDTH]              fs_din;
+    wire [N_WAYS*DATA_WIDTH-1 : 0]        fs_din;
     wire                                  fs_ren;
-    wire [N_WAYS*DATA_WIDTH]              fs_dout;
+    wire [N_WAYS*DATA_WIDTH-1 : 0]        fs_dout;
     wire                                  fs_empty;
 
     wire [N_WAYS*DATA_WIDTH-1 : 0]        axis_master0_tdata;

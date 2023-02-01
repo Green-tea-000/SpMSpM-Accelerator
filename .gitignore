@@ -20,7 +20,14 @@ fpga/spmspm/ucli.key
 fpga/spmspm/waveform.vcd
 fpga/spmspm/datagen/mtdata/
 fpga/spmspm/datagen/merge_tree_sim
+fpga/spmspm/datagen/merge_tree_alveo
 fpga/spmspm/vivado_ip/
 fpga/spmspm/vivado_krnl/
 fpga/spmspm/*.xml
-fpga/spmspm/*.xo
+fpga/spmspm/*.xo*
+fpga/spmspm/.ipcache/
+fpga/spmspm/_x/
+fpga/spmspm/host_krnl_mt
+fpga/spmspm/*.ltx
+fpga/spmspm/*.xclbin*
+fpga/spmspm/*.log

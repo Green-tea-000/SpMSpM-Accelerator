@@ -29,11 +29,45 @@ VIVADO_BIN := /tools/Xilinx/Vivado/2022.2/bin/vivado
 IP_DIR := vivado_ip
 KRNL_DIR := vivado_krnl
 
+# alveo device
 PART := xcu55c-fsvh2892-2L-e
 PLATFORM := xilinx_u55c_gen3x16_xdma_3_202210_1
+
+# TARGET can be hw or hw_emu
+# ref: https://docs.xilinx.com/r/en-US/ug1393-vitis-application-acceleration/System-Hardware-Target
+TARGET := hw
+
+XOCCFLAGS := --platform $(PLATFORM) -t $(TARGET) -s -g
+XOCCLFLAGS := --link --optimize 3
 
 gen_ip:
 	rm -rf $(IP_DIR); mkdir $(IP_DIR); $(VIVADO_BIN) -log ./$(IP_DIR)/vivado.log -journal ./$(IP_DIR)/vivado.jou -mode batch -source ./gen_ip.tcl -tclargs $(PART)
 
 pack_kernel:
 	rm -rf $(KRNL_DIR); mkdir $(KRNL_DIR); cd $(KRNL_DIR); $(VIVADO_BIN) -log ./vivado.log -journal ./vivado.jou -mode batch -source ../pack_kernel.tcl -tclargs $(PART)
+
+build_hw: strm_issue.xo strm_dump.xo
+	v++ $(XOCCLFLAGS) $(XOCCFLAGS) --config krnl_mt.cfg -o krnl_mt_$(TARGET).xclbin krnl_mt.xo strm_issue.xo strm_dump.xo
+
+strm_issue.xo: ./io_interface/strm_issue.cpp
+	v++ $(XOCCFLAGS) --kernel strm_issue -c -o $@ $<
+
+strm_dump.xo: ./io_interface/strm_dump.cpp
+	v++ $(XOCCFLAGS) --kernel strm_dump -c -o $@ $<
+
+
+##### host program
+XILINX_XRT := /opt/xilinx/xrt
+CXXFLAGS := -std=c++17 -Wno-deprecated-declarations
+CXXFLAGS += -I$(XILINX_XRT)/include
+LDFLAGS := -L$(XILINX_XRT)/lib
+LDFLAGS += -lxrt_coreutil
+
+EXECUTABLE:= host_krnl_mt
+
+HOST_SRCS := ./host/host_krnl_mt.cpp
+
+build_sw: $(EXECUTABLE)_$(TARGET)
+
+$(EXECUTABLE)_$(TARGET): $(HOST_SRCS)
+	$(CXX) -o $(EXECUTABLE) $^ $(CXXFLAGS) $(LDFLAGS)
