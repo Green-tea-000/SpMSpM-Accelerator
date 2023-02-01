@@ -7,7 +7,8 @@
 
 // AXI stream data width
 // ref: https://docs.xilinx.com/r/en-US/ug1399-vitis-hls/Overview-of-Arbitrary-Precision-Integer-Data-Types
-#define PTR_WIDTH 784
+// #define PTR_WIDTH 784
+#define PTR_WIDTH 1024
 
 
 extern "C" {

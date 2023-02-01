@@ -47,7 +47,8 @@ int main() {
         std::sort(coo[i].begin(), coo[i].end()); // ascending order
     }
 
-    int padding_bits = ((int) ((DATA_WIDTH + 7) / 8)) * 8 - DATA_WIDTH;
+    // int padding_bits = ((int) ((DATA_WIDTH + 7) / 8)) * 8 - DATA_WIDTH;
+    int padding_bits = (1 << ((int) std::log2(DATA_WIDTH-1) + 1)) - DATA_WIDTH;
     for (int i = 0; i < n_sorted_sequences; i++) {
         std::string filepath = "mtdata/iseq_" + std::to_string(i) + ".bin";
         std::ofstream dfile(filepath, std::ios_base::binary);
@@ -75,7 +76,7 @@ int main() {
                     binary_string = "0" + binary_string;
                 }
 
-                std::string hex_string = BinaryStringToVerilogHex(binary_string, false, false);
+                std::string hex_string = BinaryStringToVerilogHex(binary_string, false, true);
 
                 std::vector<uint8_t> uint8_vector;
                 HexStringToUInt8Vector(hex_string, uint8_vector);

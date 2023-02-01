@@ -129,6 +129,21 @@ module MergeTreeWrapper #(
     assign fs_din = mt_dout;
     assign fs_ren = (!fs_empty && axis_master0_tready);
 
+    // reg  [7:0] tmp_counter;
+    // always @(posedge clk) begin
+    //     if (i_rst) begin
+    //         tmp_counter <= 0;
+    //     end else begin
+    //         if (tmp_counter < 9) begin
+    //             tmp_counter <= tmp_counter + 1;
+    //         end
+    //     end
+    // end
+
+    // assign fs_wen = (tmp_counter > 0) && (tmp_counter < 9);
+    // assign fs_din = {{127{8'h68}}, tmp_counter};
+    // assign fs_ren = (!fs_empty && axis_master0_tready);
+
     // store merge tree's output data in fifos
     FIFOSet #(
               .N_FIFOS(N_WAYS),

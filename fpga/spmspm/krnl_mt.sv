@@ -19,8 +19,10 @@ module KrnlMT #(
                 parameter MT_O_CREDIT_WIDTH = $clog2(2 + 1),
                 parameter MT_CREDIT_COUNTER_MAX = N_WAYS * MERGE_FIFO_LEN,
                 ///// AXI stream
-                parameter AXIS_DIN_WIDTH = ((DATA_WIDTH + 7) / 8) * 8,
-                parameter AXIS_DOUT_WIDTH = ((N_WAYS * DATA_WIDTH + 7) / 8) * 8,
+                // parameter AXIS_DIN_WIDTH = ((DATA_WIDTH + 7) / 8) * 8,
+                // parameter AXIS_DOUT_WIDTH = ((N_WAYS * DATA_WIDTH + 7) / 8) * 8,
+                parameter AXIS_DIN_WIDTH = 2**($clog2(DATA_WIDTH)),
+                parameter AXIS_DOUT_WIDTH = 2**($clog2(N_WAYS * DATA_WIDTH)),
                 ///// AXI lite
                 parameter AXIL_ADDR_WIDTH  = 12,
                 // only AXIL_DATA_WIDTH=32 is supported
