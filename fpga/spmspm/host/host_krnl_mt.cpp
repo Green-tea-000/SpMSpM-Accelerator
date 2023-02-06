@@ -153,15 +153,13 @@ int main(int argc, char *argv[]) {
     // kernel execution
     std::cout << "start strm_issue and strm_dump kernels" << "\n";
     gettimeofday(&kernels_start_time, NULL);
-    // for (int i = 0; i < 8; i++) {
-    //     run_strm_issue[i].start();
-    // }
-    run_strm_issue[0].start();
+    for (int i = 0; i < 8; i++) {
+        run_strm_issue[i].start();
+    }
     run_strm_dump[0].start();
-    // for (int i = 0; i < 8; i++) {
-    //     run_strm_issue[i].wait();
-    // }
-    run_strm_issue[0].wait();
+    for (int i = 0; i < 8; i++) {
+        run_strm_issue[i].wait();
+    }
     run_strm_dump[0].wait();
     gettimeofday(&kernels_finish_time, NULL);
     float kernel_execution_time = TimeDuration(kernels_start_time, kernels_finish_time);

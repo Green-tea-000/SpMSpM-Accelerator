@@ -32,6 +32,7 @@ fpga/spmspm/*.ltx
 fpga/spmspm/*.xclbin*
 fpga/spmspm/*.log
 fpga/spmspm/.Xil/
+fpga/spmspm/xsim.dir
 fpga/spmspm/.run/
 fpga/spmspm/*.csv
 fpga/spmspm/*.json

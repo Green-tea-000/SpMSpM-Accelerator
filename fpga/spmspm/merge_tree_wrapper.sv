@@ -44,12 +44,9 @@ module MergeTreeWrapper #(
     genvar genvar_i;
 
 
-    // assign axis_if_master[0].tdata = axis_master0_tdata;
+    assign axis_if_master[0].tdata = axis_master0_tdata;
     assign axis_if_master[0].tvalid = axis_master0_tvalid;
     assign axis_master0_tready = axis_if_master[0].tready;
-
-    ///// loopback (debug)
-    assign axis_if_master[0].tdata = {{30{8'h19}}, axis_master0_tdata};
 
 
     generate
@@ -61,15 +58,19 @@ module MergeTreeWrapper #(
             wire                    axis_slave_tvalid;
             wire                    axis_slave_tready;
 
+            wire                    axis_data_transfer;
+
             wire [MT_O_CREDIT_WIDTH-1 : 0]    credit_from_mt;
             reg  [CREDIT_COUNTER_WIDTH-1 : 0] credit_counter;
 
             assign axis_slave_tdata = axis_if_slave[genvar_i].tdata[DATA_WIDTH-1 : 0];
             assign axis_slave_tvalid = axis_if_slave[genvar_i].tvalid;
-            // assign axis_if_slave[genvar_i].tready = axis_slave_tready;
+            assign axis_if_slave[genvar_i].tready = axis_slave_tready;
+
+            assign axis_data_transfer = (axis_slave_tvalid && axis_slave_tready);
 
             // input into merge tree
-            assign mt_din[genvar_i*DATA_WIDTH +: DATA_WIDTH] = (axis_slave_tvalid)?
+            assign mt_din[genvar_i*DATA_WIDTH +: DATA_WIDTH] = (axis_data_transfer)?
                                                                axis_slave_tdata : BUBBLE_TUPLE;
 
             assign credit_from_mt = mt_credit_out[genvar_i*MT_O_CREDIT_WIDTH +: MT_O_CREDIT_WIDTH];
@@ -79,7 +80,7 @@ module MergeTreeWrapper #(
                 if (i_rst) begin
                     credit_counter <= CREDIT_COUNTER_MAX;
                 end else begin
-                    if (axis_slave_tvalid) begin
+                    if (axis_data_transfer) begin
                         credit_counter <= credit_counter + credit_from_mt - 1;
                     end else begin
                         credit_counter <= credit_counter + credit_from_mt;
@@ -121,16 +122,16 @@ module MergeTreeWrapper #(
                 .CREDIT_COUNTER_MAX(MT_CREDIT_COUNTER_MAX))
     mt (
         .clk(clk),
-        .i_rst(rst),
+        .i_rst(i_rst),
         .i_in(mt_din),
         .i_credit(mt_credit_in),
         .o_out(mt_dout),
         .o_credit(mt_credit_out));
 
 
-    // assign fs_wen = mt_dout[VALID_BIT];
-    // assign fs_din = mt_dout;
-    // assign fs_ren = (!fs_empty && axis_master0_tready);
+    assign fs_wen = mt_dout[VALID_BIT];
+    assign fs_din = mt_dout;
+    assign fs_ren = (!fs_empty && axis_master0_tready);
 
     // store merge tree's output data in fifos
     FIFOSet #(
@@ -147,14 +148,16 @@ module MergeTreeWrapper #(
         .o_empty(fs_empty));
 
 
-    // assign axis_master0_tdata = fs_dout;
-    // assign axis_master0_tvalid = fs_ren;
+    assign axis_master0_tdata = fs_dout;
+    assign axis_master0_tvalid = fs_ren;
 
-    ///// loopback (debug)
-    wire [7:0] rbyte;
-    assign rbyte = (axis_if_slave[0].tdata[VALID_BIT])? 8'h68 : 8'h34;
-    assign axis_master0_tdata = {{82{rbyte}}, axis_if_slave[0].tdata};
-    assign axis_master0_tvalid = axis_if_slave[0].tvalid;
-    assign axis_if_slave[0].tready = axis_master0_tready;
+
+    // // generate waveform (debug)
+    // initial begin
+    //     $dumpfile("waveform.vcd");
+    //     // dump all variables in the current testbench module
+    //     //      and in all other modules instantiated by it
+    //     $dumpvars;
+    // end
 
 endmodule
