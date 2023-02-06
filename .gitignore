@@ -31,3 +31,12 @@ fpga/spmspm/host_krnl_mt
 fpga/spmspm/*.ltx
 fpga/spmspm/*.xclbin*
 fpga/spmspm/*.log
+fpga/spmspm/.Xil/
+fpga/spmspm/.run/
+fpga/spmspm/*.csv
+fpga/spmspm/*.json
+fpga/spmspm/*.bin
+fpga/spmspm/*.protoinst
+fpga/spmspm/*.wcfg
+fpga/spmspm/*.wdb
+fpga/spmspm/*.run_summary

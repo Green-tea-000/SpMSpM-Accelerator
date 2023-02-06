@@ -44,9 +44,12 @@ module MergeTreeWrapper #(
     genvar genvar_i;
 
 
-    assign axis_if_master[0].tdata = axis_master0_tdata;
+    // assign axis_if_master[0].tdata = axis_master0_tdata;
     assign axis_if_master[0].tvalid = axis_master0_tvalid;
     assign axis_master0_tready = axis_if_master[0].tready;
+
+    ///// loopback (debug)
+    assign axis_if_master[0].tdata = {{30{8'h19}}, axis_master0_tdata};
 
 
     generate
@@ -63,7 +66,7 @@ module MergeTreeWrapper #(
 
             assign axis_slave_tdata = axis_if_slave[genvar_i].tdata[DATA_WIDTH-1 : 0];
             assign axis_slave_tvalid = axis_if_slave[genvar_i].tvalid;
-            assign axis_if_slave[genvar_i].tready = axis_slave_tready;
+            // assign axis_if_slave[genvar_i].tready = axis_slave_tready;
 
             // input into merge tree
             assign mt_din[genvar_i*DATA_WIDTH +: DATA_WIDTH] = (axis_slave_tvalid)?
@@ -125,23 +128,8 @@ module MergeTreeWrapper #(
         .o_credit(mt_credit_out));
 
 
-    assign fs_wen = mt_dout[VALID_BIT];
-    assign fs_din = mt_dout;
-    assign fs_ren = (!fs_empty && axis_master0_tready);
-
-    // reg  [7:0] tmp_counter;
-    // always @(posedge clk) begin
-    //     if (i_rst) begin
-    //         tmp_counter <= 0;
-    //     end else begin
-    //         if (tmp_counter < 9) begin
-    //             tmp_counter <= tmp_counter + 1;
-    //         end
-    //     end
-    // end
-
-    // assign fs_wen = (tmp_counter > 0) && (tmp_counter < 9);
-    // assign fs_din = {{127{8'h68}}, tmp_counter};
+    // assign fs_wen = mt_dout[VALID_BIT];
+    // assign fs_din = mt_dout;
     // assign fs_ren = (!fs_empty && axis_master0_tready);
 
     // store merge tree's output data in fifos
@@ -159,7 +147,14 @@ module MergeTreeWrapper #(
         .o_empty(fs_empty));
 
 
-    assign axis_master0_tdata = fs_dout;
-    assign axis_master0_tvalid = fs_ren;
+    // assign axis_master0_tdata = fs_dout;
+    // assign axis_master0_tvalid = fs_ren;
+
+    ///// loopback (debug)
+    wire [7:0] rbyte;
+    assign rbyte = (axis_if_slave[0].tdata[VALID_BIT])? 8'h68 : 8'h34;
+    assign axis_master0_tdata = {{82{rbyte}}, axis_if_slave[0].tdata};
+    assign axis_master0_tvalid = axis_if_slave[0].tvalid;
+    assign axis_if_slave[0].tready = axis_master0_tready;
 
 endmodule

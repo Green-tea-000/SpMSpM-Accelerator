@@ -20,6 +20,16 @@ run:
 
 clean:
 	rm -rf $(TARGET) $(TARGET).daidir csrc ucli.key AN.DB 64
+	rm -rf *.xo*
+	rm -rf *.log
+	rm -rf *.xclbin*
+	rm -rf vivado_ip vivado_krnl _x .Xil .run
+	rm -rf *.csv
+	rm -rf *.json
+	rm -rf *.protoinst
+	rm -rf *.wcfg
+	rm -rf *.wdb
+	rm -rf *.run_summary
 
 
 ##### FPGA implementation
@@ -35,7 +45,7 @@ PLATFORM := xilinx_u55c_gen3x16_xdma_3_202210_1
 
 # TARGET can be hw or hw_emu
 # ref: https://docs.xilinx.com/r/en-US/ug1393-vitis-application-acceleration/System-Hardware-Target
-TARGET := hw
+TARGET := hw_emu
 
 XOCCFLAGS := --platform $(PLATFORM) -t $(TARGET) -s -g
 XOCCLFLAGS := --link --optimize 3
@@ -54,6 +64,8 @@ strm_issue.xo: ./io_interface/strm_issue.cpp
 
 strm_dump.xo: ./io_interface/strm_dump.cpp
 	v++ $(XOCCFLAGS) --kernel strm_dump -c -o $@ $<
+
+xclbin: gen_ip pack_kernel build_hw
 
 
 ##### host program
