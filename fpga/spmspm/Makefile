@@ -24,6 +24,7 @@ clean:
 	rm -rf *.log
 	rm -rf *.xclbin*
 	rm -rf vivado_ip vivado_krnl _x .Xil .run
+	rm -rf *.xml
 	rm -rf *.csv
 	rm -rf *.json
 	rm -rf *.protoinst
@@ -40,8 +41,12 @@ IP_DIR := vivado_ip
 KRNL_DIR := vivado_krnl
 
 # alveo device
+# u55c
 PART := xcu55c-fsvh2892-2L-e
 PLATFORM := xilinx_u55c_gen3x16_xdma_3_202210_1
+# u50 (ACRi room)
+# PART := xcu50-fsvh2104-2-e
+# PLATFORM := xilinx_u50_gen3x16_xdma_201920_3
 
 # TARGET can be hw or hw_emu
 # ref: https://docs.xilinx.com/r/en-US/ug1393-vitis-application-acceleration/System-Hardware-Target
