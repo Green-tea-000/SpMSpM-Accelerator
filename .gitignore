@@ -16,6 +16,7 @@ fpga/spmspm/csrc/
 fpga/spmspm/simv
 fpga/spmspm/simv.daidir/
 fpga/spmspm/ucli.key
+fpga/spmspm/vc_hdrs.h
 fpga/spmspm/waveform.vcd
 fpga/spmspm/datagen/mtdata/
 fpga/spmspm/datagen/merge_tree_sim

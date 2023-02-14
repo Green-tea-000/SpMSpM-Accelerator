@@ -11,10 +11,12 @@
      - TODO: pass the above parameters through argv
 2. Compile
    - Stay at the same directory of this README file
+   - Run "make gen_ip" if IPs have not been generated yet
    - make
 3. Run
    - Stay at the same directory of this README file
    - make run
+   - Output results are stored in oseq_sim.bin
 
 # Alveo board implementation
 1. Generate input data

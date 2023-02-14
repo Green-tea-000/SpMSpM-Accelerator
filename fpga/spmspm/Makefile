@@ -1,25 +1,53 @@
-##### simulation
-VERILOG_ANALYSIS = vlogan -full64 -v2005 +define+LOG_TO_FILE
+##### simulation (synopsys vcs)
+VHDL_ANALYSIS    = vhdlan -full64 -vhdl08
+VERILOG_ANALYSIS = vlogan -full64 -v2005
 ELABORATION      = vcs -full64
-TARGET           = simv
+SIM_TARGET       = simv
 
-VERILOG_SRCS    = sim/merge_tree_sim.v cas.v merge_fifo_set.v merge_network.v merge_node.v merge_tree.v mux_2to1.v sync_fifo.v
+VIVADO_HOME      = /tools/Xilinx/Vivado/2022.2
+VIVADO_GLBL      = $(VIVADO_HOME)/data/verilog/src/glbl.v
+VIVADO_IP_DIR    = vivado_ip
 
-TIMESCALE        = -timescale=1ps/1ps # same as in $(VIVADO_HOME)/data/verilog/src/glbl.v
+VIVADO_IP_AXIL_CLK_CONVERTER = ./$(VIVADO_IP_DIR)/axil_clk_converter/sim/axil_clk_converter.v
+VIVADO_IP_AXIL_VIP_MST = ./$(VIVADO_IP_DIR)/axil_vip_mst/sim/axil_vip_mst.sv
+VIVADO_IP_AXIL_VIP_MST_PKG = ./$(VIVADO_IP_DIR)/axil_vip_mst/sim/axil_vip_mst_pkg.sv
+VIVADO_IP_AXIS_CLK_CONVERTER_MST = ./$(VIVADO_IP_DIR)/axis_clk_converter_mst/sim/axis_clk_converter_mst.v
+VIVADO_IP_AXIS_CLK_CONVERTER_SLV = ./$(VIVADO_IP_DIR)/axis_clk_converter_slv/sim/axis_clk_converter_slv.v
+VIVADO_IP_AXIS_VIP_MST = ./$(VIVADO_IP_DIR)/axis_vip_mst/sim/axis_vip_mst.sv
+VIVADO_IP_AXIS_VIP_MST_PKG = ./$(VIVADO_IP_DIR)/axis_vip_mst/sim/axis_vip_mst_pkg.sv
+VIVADO_IP_AXIS_VIP_SLV = ./$(VIVADO_IP_DIR)/axis_vip_slv/sim/axis_vip_slv.sv
+VIVADO_IP_AXIS_VIP_SLV_PKG = ./$(VIVADO_IP_DIR)/axis_vip_slv/sim/axis_vip_slv_pkg.sv
+VIVADO_IP_CLK_WIZ_0_0 = ./$(VIVADO_IP_DIR)/clk_wiz_0/clk_wiz_0.v
+VIVADO_IP_CLK_WIZ_0_1 = ./$(VIVADO_IP_DIR)/clk_wiz_0/clk_wiz_0_clk_wiz.v
 
-TOP_MODULE       = MergeTreeSim
+
+VERILOG_SRCS = sim/krnl_mt_sim.sv sim/merge_tree_sim.v axis_interface.sv cas.v fifo_set.v krnl_mt.sv krnl_mt_axil_slave.sv merge_fifo_set.v merge_network.v merge_node.v merge_tree.v merge_tree_wrapper.sv mux_2to1.v sync_fifo.v
+
+TIMESCALE    = -timescale=1ns/1ps
+
+TOP_GLBL     = glbl # defined in VIVADO_GLBL
+# TOP_MODULE   = MergeTreeSim
+TOP_MODULE   = KrnlMTSim
 
 .PHONY: all run clean
 
 all:
-	$(VERILOG_ANALYSIS) $(TIMESCALE) $(VERILOG_SRCS)
-	$(ELABORATION) -o $(TARGET) $(TOP_MODULE)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_GLBL)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIL_CLK_CONVERTER)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIL_VIP_MST) $(VIVADO_IP_AXIL_VIP_MST_PKG)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIS_CLK_CONVERTER_MST)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIS_CLK_CONVERTER_SLV)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIS_VIP_MST) $(VIVADO_IP_AXIS_VIP_MST_PKG)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIS_VIP_SLV) $(VIVADO_IP_AXIS_VIP_SLV_PKG)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_CLK_WIZ_0_0) $(VIVADO_IP_CLK_WIZ_0_1)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VERILOG_SRCS)
+	$(ELABORATION) -o $(SIM_TARGET) -top $(TOP_MODULE) -top $(TOP_GLBL)
 
 run:
-	./${TARGET}
+	./${SIM_TARGET}
 
 clean:
-	rm -rf $(TARGET) $(TARGET).daidir csrc ucli.key AN.DB 64
+	rm -rf $(SIM_TARGET) $(SIM_TARGET).daidir csrc ucli.key AN.DB 64 vc_hdrs.h
 	rm -rf *.xo*
 	rm -rf *.log
 	rm -rf *.xclbin*
@@ -31,6 +59,8 @@ clean:
 	rm -rf *.wcfg
 	rm -rf *.wdb
 	rm -rf *.run_summary
+	rm -rf *.ltx
+	rm -rf xsim.dir
 
 
 ##### FPGA implementation

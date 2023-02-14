@@ -151,13 +151,4 @@ module MergeTreeWrapper #(
     assign axis_master0_tdata = fs_dout;
     assign axis_master0_tvalid = fs_ren;
 
-
-    // // generate waveform (debug)
-    // initial begin
-    //     $dumpfile("waveform.vcd");
-    //     // dump all variables in the current testbench module
-    //     //      and in all other modules instantiated by it
-    //     $dumpvars;
-    // end
-
 endmodule

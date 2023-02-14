@@ -84,3 +84,58 @@ set_property -dict [list \
 
 generate_target all [get_files ./${IP_DIR}/axis_clk_converter_mst/axis_clk_converter_mst.xci]
 
+
+##### axi stream master vip for sending data to accelerator (only used in simulation)
+create_ip -name axi4stream_vip \
+    -vendor xilinx.com \
+    -library ip \
+    -version 1.1 \
+    -module_name axis_vip_mst \
+    -dir ./${IP_DIR}
+
+set_property -dict [list \
+                        CONFIG.INTERFACE_MODE {MASTER} \
+                        CONFIG.TDATA_NUM_BYTES {16}] \
+    [get_ips axis_vip_mst]
+
+generate_target all [get_files  ./${IP_DIR}/axis_vip_mst/axis_vip_mst.xci]
+
+
+##### axi stream slave vip for receiving data from accelerator (only used in simulation)
+create_ip -name axi4stream_vip \
+    -vendor xilinx.com \
+    -library ip \
+    -version 1.1 \
+    -module_name axis_vip_slv \
+    -dir ./${IP_DIR}
+
+set_property -dict [list \
+                        CONFIG.INTERFACE_MODE {SLAVE} \
+                        CONFIG.TDATA_NUM_BYTES {128}] \
+    [get_ips axis_vip_slv]
+
+generate_target all [get_files  ./${IP_DIR}/axis_vip_slv/axis_vip_slv.xci]
+
+
+##### axi lite master for controlling accelerator (only used in simulation)
+create_ip -name axi_vip \
+    -vendor xilinx.com \
+    -library ip \
+    -version 1.1 \
+    -module_name axil_vip_mst \
+    -dir ./${IP_DIR}
+
+set_property -dict [list \
+                        CONFIG.INTERFACE_MODE {MASTER} \
+                        CONFIG.PROTOCOL {AXI4LITE} \
+                        CONFIG.SUPPORTS_NARROW {0} \
+                        CONFIG.HAS_BURST {0} \
+                        CONFIG.HAS_LOCK {0} \
+                        CONFIG.HAS_CACHE {0} \
+                        CONFIG.HAS_REGION {0} \
+                        CONFIG.HAS_QOS {0} \
+                        CONFIG.HAS_PROT {0} \
+                        CONFIG.HAS_WSTRB {1}] \
+    [get_ips axil_vip_mst]
+
+generate_target all [get_files  ./${IP_DIR}/axil_vip_mst/axil_vip_mst.xci]
