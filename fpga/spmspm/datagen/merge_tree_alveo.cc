@@ -1,9 +1,5 @@
 #include "util.h"
 
-#include <vector>
-#include <algorithm>
-#include <random>
-
 #define N_WAYS (8)
 
 #define N_ROWS (100)
@@ -65,9 +61,9 @@ int main() {
                             
                 int value = (is_tail)? 0 : (data_rand[i]() % (n_rows + n_cols));
 
-                std::string val_string = FixedPointToBinaryString(value, VAL_WIDTH, 0);
-                std::string col_string = FixedPointToBinaryString(cindex, COL_WIDTH, 0);
-                std::string row_string = FixedPointToBinaryString(rindex, ROW_WIDTH, 0);
+                std::string val_string = spm::FixedPointToBinaryString(value, VAL_WIDTH, 0);
+                std::string col_string = spm::FixedPointToBinaryString(cindex, COL_WIDTH, 0);
+                std::string row_string = spm::FixedPointToBinaryString(rindex, ROW_WIDTH, 0);
                 std::string tail_bit = (is_tail)? "1" : "0";
                 std::string valid_bit = (is_valid)? "1" : "0";
 
@@ -76,10 +72,10 @@ int main() {
                     binary_string = "0" + binary_string;
                 }
 
-                std::string hex_string = BinaryStringToVerilogHex(binary_string, false, true);
+                std::string hex_string = spm::BinaryStringToVerilogHex(binary_string, false, true);
 
                 std::vector<uint8_t> uint8_vector;
-                HexStringToUInt8Vector(hex_string, uint8_vector);
+                spm::HexStringToUInt8Vector(hex_string, uint8_vector);
 
                 uint8_t* uint8_array = uint8_vector.data();
                 dfile.write((char*)uint8_array, uint8_vector.size());
