@@ -31,7 +31,14 @@ namespace spm {
                                        int index_bit_width);
 
     std::string GetSparseMatrixFormatName(SparseMatrixFormat format);
-    void PrintSparseMatrix(SparseMatrix matrix);
+    void PrintSparseMatrix(SparseMatrix& matrix);
+    void PrintValueIndexArray(SparseMatrix& matrix);
+    void GenerateSparseMatrix(int n_rows, int n_cols, double density,
+                              int value_max, SparseMatrixFormat format,
+                              int rand_seed,
+                              SparseMatrix& matrix);
+    void SplitSparseMatrix(SparseMatrix& matrix_in, int n_memory_channels,
+                           std::vector<SparseMatrix>& matrix_out);
 
 } // namespace spm
 

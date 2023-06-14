@@ -122,7 +122,7 @@ namespace spm {
     }
 
     
-    void PrintSparseMatrix(SparseMatrix matrix) {
+    void PrintSparseMatrix(SparseMatrix& matrix) {
         std::string indent_x1 = "    ";
         std::string indent_x2 = "        ";
         
@@ -151,6 +151,118 @@ namespace spm {
             if (i == (int)(matrix.value_index_array.size()) - 1) {
                 std::cout << "\n";
             }
+        }
+    }
+
+
+    void PrintValueIndexArray(SparseMatrix& matrix) {
+        std::string s;
+        int n;
+        switch (matrix.format) {
+        case kCSR:
+            s = "row";
+            n = matrix.n_rows;
+            break;
+        case kCSC:
+            s = "column";
+            n = matrix.n_cols;
+            break;
+        default:
+            std::cout << "unknown matrix format\n";
+            return;
+        }
+
+        for (int i = 0; i < n; i++) {
+            std::cout << s << " " << i << ":";
+            for (int j = 0; j < (int) matrix.value_index_array[i].size(); j++) {
+                std::cout << " (" << matrix.value_index_array[i][j].index
+                          << ", " << matrix.value_index_array[i][j].value << ")";
+            }
+            std::cout << "\n";
+        }
+    }
+
+
+    void GenerateSparseMatrix(int n_rows, int n_cols, double density,
+                              int value_max, SparseMatrixFormat format,
+                              int rand_seed,
+                              SparseMatrix& matrix) {
+        std::vector<int>& pointer_array = matrix.pointer_array;
+        std::vector<std::vector<ValueIndex>>& value_index_array = matrix.value_index_array;
+        int n1, n2;
+        std::mt19937_64 rand_value_generator;
+        uint64_t rand_value;
+        int n_nonzeros;
+
+        matrix.n_rows = n_rows;
+        matrix.n_cols = n_cols;
+        matrix.format = format;
+        
+        switch (format) {
+        case kCSR:
+            n1 = n_rows;
+            n2 = n_cols;
+            break;
+        case kCSC:
+            n1 = n_cols;
+            n2 = n_rows;
+            break;
+        default:
+            std::cout << "invalid sparse matrix format\n";
+            return;
+        }
+
+        n_nonzeros = 0;
+
+        std::srand(rand_seed);
+        rand_value_generator.seed(rand_seed);
+
+        value_index_array.resize(n1);
+
+        for (int i = 0; i < n1; i++) {
+            pointer_array.push_back(n_nonzeros);
+            for (int j = 0; j < n2; j++) {
+                if (((std::rand() * 1.0) / RAND_MAX) <= density) {
+                    n_nonzeros++;
+                    rand_value = rand_value_generator() % value_max;
+                    value_index_array[i].push_back({(int)rand_value, j});
+                }
+            }
+        }
+
+        pointer_array.push_back(n_nonzeros);
+    }
+
+
+    void SplitSparseMatrix(SparseMatrix& matrix_in, int n_memory_channels,
+                           std::vector<SparseMatrix>& matrix_out) {
+        matrix_out.clear();
+        matrix_out.resize(n_memory_channels);
+
+        std::vector<int> row_counter;
+        row_counter.resize(n_memory_channels);
+
+        std::vector<int> nnz_counter;
+        nnz_counter.resize(n_memory_channels);
+
+        for (int i = 0; i < n_memory_channels; i++) {
+            matrix_out[i].n_cols = matrix_in.n_cols;
+            matrix_out[i].format = matrix_in.format;
+            row_counter[i] = 0;
+            nnz_counter[i] = 0;
+        }
+
+        for (int i = 0; i < matrix_in.n_rows; i++) {
+            int mem_chnl = i % n_memory_channels;
+            matrix_out[mem_chnl].pointer_array.push_back(nnz_counter[mem_chnl]);
+            matrix_out[mem_chnl].value_index_array.push_back(matrix_in.value_index_array[i]);
+            row_counter[mem_chnl]++;
+            nnz_counter[mem_chnl] += matrix_in.value_index_array[i].size();
+        }
+
+        for (int i = 0; i < n_memory_channels; i++) {
+            matrix_out[i].n_rows = row_counter[i];
+            matrix_out[i].pointer_array.push_back(nnz_counter[i]);
         }
     }
 
