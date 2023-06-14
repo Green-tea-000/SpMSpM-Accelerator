@@ -183,6 +183,36 @@ namespace spm {
     }
 
 
+    void PrintSparseMatrixToCSV(SparseMatrix& matrix, std::string filepath) {
+        std::string ptr_file_name = filepath + "_ptr.csv";
+        std::string idxval_file_name = filepath + "_idxval.csv";
+        std::ofstream ptr_file;
+        std::ofstream idxval_file;
+
+        ptr_file.open(ptr_file_name, std::ios::out | std::ios::trunc);
+        idxval_file.open(idxval_file_name, std::ios::out | std::ios::trunc);
+
+        if (!ptr_file.is_open() || !idxval_file.is_open()) {
+            std::cout << "file open error\n";
+            return;
+        }
+
+        for (int i = 0; i < (int) matrix.pointer_array.size(); i++) {
+            ptr_file << matrix.pointer_array[i] << "\n";
+        }
+
+        for (int i = 0; i < (int) matrix.value_index_array.size(); i++) {
+            for (int j = 0; j < (int) matrix.value_index_array[i].size(); j++) {
+                idxval_file << matrix.value_index_array[i][j].index << ","
+                            << matrix.value_index_array[i][j].value << "\n";
+            }
+        }
+
+        ptr_file.close();
+        idxval_file.close();
+    }
+
+
     void GenerateSparseMatrix(int n_rows, int n_cols, double density,
                               int value_max, SparseMatrixFormat format,
                               int rand_seed,

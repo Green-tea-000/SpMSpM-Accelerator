@@ -33,6 +33,7 @@ namespace spm {
     std::string GetSparseMatrixFormatName(SparseMatrixFormat format);
     void PrintSparseMatrix(SparseMatrix& matrix);
     void PrintValueIndexArray(SparseMatrix& matrix);
+    void PrintSparseMatrixToCSV(SparseMatrix& matrix, std::string filepath);
     void GenerateSparseMatrix(int n_rows, int n_cols, double density,
                               int value_max, SparseMatrixFormat format,
                               int rand_seed,
