@@ -14,6 +14,7 @@ int main() {
     spm::GenerateSparseMatrix(n_rows, n_cols, density, value_max, format, rand_seed, m);
     spm::PrintValueIndexArray(m);
     spm::PrintSparseMatrixToCSV(m, "spmdata/randmat");
+    spm::PrintSparseMatrixToCSVFormatCOO(m, "spmdata/randmat");
     std::cout << "========================\n";
 
     spm::SplitSparseMatrix(m, n_memory_channels, pm);
@@ -21,7 +22,17 @@ int main() {
         std::cout << "memory channel " << i << ":\n";
         spm::PrintSparseMatrix(pm[i]);
         spm::PrintSparseMatrixToCSV(pm[i], "spmdata/randmat" + std::to_string(i));
+        spm::PrintSparseMatrixToCSVFormatCOO(pm[i], "spmdata/randmat" + std::to_string(i));
     }
+
+    int n_ways = 8;
+    std::vector<spm::SparseMatrix> partial;
+    spm::SparseMatrix product;
+    spm::SparseMatrixMul(m, m, n_ways, partial, product);
+    for (int i = 0; i < n_ways; i++) {
+        spm::PrintSparseMatrixToCSVFormatCOO(partial[i], "spmdata/partial" + std::to_string(i));
+    }
+    spm::PrintSparseMatrixToCSVFormatCOO(product, "spmdata/product");
 
     exit(EXIT_SUCCESS);
 }

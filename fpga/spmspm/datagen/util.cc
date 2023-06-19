@@ -213,6 +213,29 @@ namespace spm {
     }
 
 
+    void PrintSparseMatrixToCSVFormatCOO(SparseMatrix& matrix, std::string filepath) {
+        std::string coo_file_name = filepath + "_coo.csv";
+        std::ofstream coo_file;
+
+        coo_file.open(coo_file_name, std::ios::out | std::ios::trunc);
+
+        if (!coo_file.is_open()) {
+            std::cout << "file open error\n";
+            return;
+        }
+
+        for (int i = 0; i < (int) matrix.value_index_array.size(); i++) {
+            for (int j = 0; j < (int) matrix.value_index_array[i].size(); j++) {
+                coo_file << i << ","
+                         << matrix.value_index_array[i][j].index << ","
+                         << matrix.value_index_array[i][j].value << "\n";
+            }
+        }
+
+        coo_file.close();
+    }
+
+
     void GenerateSparseMatrix(int n_rows, int n_cols, double density,
                               int value_max, SparseMatrixFormat format,
                               int rand_seed,
@@ -239,7 +262,7 @@ namespace spm {
             break;
         default:
             std::cout << "invalid sparse matrix format\n";
-            return;
+            exit(EXIT_FAILURE);
         }
 
         n_nonzeros = 0;
@@ -247,6 +270,8 @@ namespace spm {
         std::srand(rand_seed);
         rand_value_generator.seed(rand_seed);
 
+        pointer_array.clear();
+        value_index_array.clear();
         value_index_array.resize(n1);
 
         for (int i = 0; i < n1; i++) {
@@ -294,6 +319,163 @@ namespace spm {
             matrix_out[i].n_rows = row_counter[i];
             matrix_out[i].pointer_array.push_back(nnz_counter[i]);
         }
+    }
+
+
+    void SparseMatrixInit(SparseMatrix& matrix, int n_rows, int n_cols, SparseMatrixFormat format) {
+        matrix.n_rows = n_rows;
+        matrix.n_cols = n_cols;
+        matrix.format = format;
+
+        matrix.pointer_array.clear();
+        matrix.value_index_array.clear();
+
+        switch (format) {
+        case kCSR:
+            matrix.value_index_array.resize(n_rows);
+            break;
+        case kCSC:
+            matrix.value_index_array.resize(n_cols);
+            break;
+        default:
+            std::cout << "invalid sparse matrix format\n";
+            exit(EXIT_FAILURE);
+        }
+    }
+
+
+    void SparseVectorScale(std::vector<ValueIndex>& v, int f, std::vector<ValueIndex>& v_scaled) {
+        v_scaled.clear();
+
+        for (int i = 0; i < (int) v.size(); i++) {
+            ValueIndex e = v[i];
+            e.value *= f;
+            v_scaled.push_back(e);
+        }
+    }
+
+
+    void SparseVectorAdd(std::vector<ValueIndex>& vector_a,
+                         std::vector<ValueIndex>& vector_b,
+                         std::vector<ValueIndex>& vector_sum) {
+        int length_a, length_b;
+        int i_a, i_b;
+        int value;
+        int index;
+
+        vector_sum.clear();
+
+        length_a = vector_a.size();
+        length_b = vector_b.size();
+
+        i_a = 0;
+        i_b = 0;
+
+        while (i_a < length_a || i_b < length_b) {
+            if (i_a == length_a) {
+                vector_sum.push_back(vector_b[i_b]);
+                i_b++;
+            } else if (i_b == length_b) {
+                vector_sum.push_back(vector_a[i_a]);
+                i_a++;
+            } else {
+                if (vector_a[i_a].index == vector_b[i_b].index) {
+                    value = vector_a[i_a].value + vector_b[i_b].value;
+                    index = vector_a[i_a].index;
+                    i_a++;
+                    i_b++;
+                } else if (vector_a[i_a].index < vector_b[i_b].index) {
+                    value = vector_a[i_a].value;
+                    index = vector_a[i_a].index;
+                    i_a++;
+                } else {
+                    value = vector_b[i_b].value;
+                    index = vector_b[i_b].index;
+                    i_b++;
+                }
+                vector_sum.push_back({value, index});
+            }
+        }
+    }
+
+
+    void PointerArrayCalc(SparseMatrix& matrix) {
+        matrix.pointer_array.clear();
+
+        int n_nonzeros = 0;
+        for (int i = 0; i < (int) matrix.value_index_array.size(); i++) {
+            matrix.pointer_array.push_back(n_nonzeros);
+            n_nonzeros += matrix.value_index_array[i].size();
+        }
+        matrix.pointer_array.push_back(n_nonzeros);
+    }
+
+
+    void SparseMatrixAdd(SparseMatrix& matrix_a,
+                         SparseMatrix& matrix_b,
+                         SparseMatrix& matrix_sum) {
+        assert(matrix_a.n_rows == matrix_b.n_rows);
+        assert(matrix_a.n_cols == matrix_b.n_cols);
+        assert(matrix_a.format == matrix_b.format);
+
+        SparseMatrixInit(matrix_sum, matrix_a.n_rows, matrix_a.n_cols, matrix_a.format);
+
+        for (int i = 0; i < (int) matrix_a.value_index_array.size(); i++) {
+            SparseVectorAdd(matrix_a.value_index_array[i],
+                            matrix_b.value_index_array[i],
+                            matrix_sum.value_index_array[i]);
+        }
+
+        PointerArrayCalc(matrix_sum);
+    }
+
+
+    void SparseMatrixMul(SparseMatrix& matrix_a,
+                         SparseMatrix& matrix_b,
+                         int n_ways,
+                         std::vector<SparseMatrix>& matrix_partial,
+                         SparseMatrix& matrix_product) {
+        assert(matrix_a.format == kCSR && matrix_b.format == kCSR);
+        assert(matrix_a.n_cols == matrix_b.n_rows);
+
+        matrix_partial.clear();
+        matrix_partial.resize(n_ways);
+        for (int i = 0; i < n_ways; i++) {
+            SparseMatrixInit(matrix_partial[i], matrix_a.n_rows, matrix_b.n_cols, kCSR);
+        }
+
+        SparseMatrixInit(matrix_product, matrix_a.n_rows, matrix_b.n_cols, kCSR);
+
+        int counter = 0;
+
+        for (int i = 0; i < matrix_a.n_rows; i++) {
+            for (int j = 0; j < (int) matrix_a.value_index_array[i].size(); j++) {
+                int way = counter % n_ways;
+                counter++;
+
+                int row_a = i;
+                int col_a = matrix_a.value_index_array[i][j].index;
+                int val_a = matrix_a.value_index_array[i][j].value;
+
+                int row_b = col_a;
+                std::vector<ValueIndex> v1;
+                SparseVectorScale(matrix_b.value_index_array[row_b], val_a, v1);
+
+                std::vector<ValueIndex> v2;
+                SparseVectorAdd(matrix_partial[way].value_index_array[row_a], v1, v2);
+                matrix_partial[way].value_index_array[row_a] = v2;
+            }
+        }
+
+        for (int i = 0; i < n_ways; i++) {
+            PointerArrayCalc(matrix_partial[i]);
+
+            SparseMatrix m;
+            SparseMatrixAdd(matrix_product, matrix_partial[i], m);
+            matrix_product = m;
+        }
+
+        PointerArrayCalc(matrix_product);
     }
 
 } // namespace spm

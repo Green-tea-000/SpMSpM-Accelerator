@@ -41,3 +41,5 @@ fpga/spmspm/*.protoinst
 fpga/spmspm/*.wcfg
 fpga/spmspm/*.wdb
 fpga/spmspm/*.run_summary
+fpga/spmspm/datagen/spmdata/
+fpga/spmspm/datagen/spmgen
