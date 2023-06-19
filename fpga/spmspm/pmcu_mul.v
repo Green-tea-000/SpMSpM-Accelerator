@@ -65,6 +65,7 @@ module PMCUMul #(
      // interface to pmcu merge
      output wire                               o_merge_start,
      output wire                               o_merge_feedback,
+     output wire                               o_merge_last_round,
      input  wire                               i_merge_ready,
      output wire [LWMT_N_WAYS*COL_WIDTH-1 : 0] o_merge_col,
      output wire [LWMT_N_WAYS-1 : 0]           o_merge_col_fbit,
@@ -706,6 +707,7 @@ module PMCUMul #(
     
     assign o_merge_start = (state == STATE_READY) && i_rfifo_ready;
     assign o_merge_feedback = lwmt_feedback;
+    assign o_merge_last_round = ma_data_all_processed;
 
     generate
         for (genvar_i = 0; genvar_i < LWMT_N_WAYS; genvar_i = genvar_i + 1) begin

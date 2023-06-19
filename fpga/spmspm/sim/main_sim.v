@@ -132,6 +132,7 @@ module MainSim;
     wire [MT_N_WAYS*COL_WIDTH-1 : 0]               mt_col;
     wire [MT_N_WAYS*VAL_WIDTH-1 : 0]               mt_val;
     wire [MT_N_WAYS-1 : 0]                         mt_valid;
+    wire [MT_N_WAYS-1 : 0]                         mt_tail;
     wire [MT_N_WAYS*MT_O_CREDIT_WIDTH-1 : 0]       mt_credit;
 
     reg  [SPMDATA_MEM_ADDR_WIDTH-1 : 0]            ma_rptr_mem_addr;
@@ -143,6 +144,9 @@ module MainSim;
     wire                                           ma_cv_send;
     wire                                           ma_cv_last;
     wire [CV_BLK_INFO_WIDTH-2 : 0]                 ma_cv_blk_size;
+
+    reg  [MT_N_WAYS-1 : 0]                         tail_bit;
+    wire                                           sim_done;
 
     integer fd_ma_rptr;
     integer fd_ma_cv;
@@ -464,10 +468,31 @@ module MainSim;
                .o_mt_col(mt_col),
                .o_mt_val(mt_val),
                .o_mt_valid(mt_valid),
+               .o_mt_tail(mt_tail),
                .i_mt_credit(mt_credit));
+
+
+    assign sim_done = &tail_bit;
+
+    always @(posedge clk) begin
+        if (sim_done) begin
+            $display("simulation finished");
+            $finish;
+        end
+    end
 
     generate
         for (genvar_i = 0; genvar_i < MT_N_WAYS; genvar_i = genvar_i + 1) begin
+            always @(posedge clk) begin
+                if (rst) begin
+                    tail_bit[genvar_i] <= 0;
+                end else begin
+                    if (mt_valid[genvar_i] && mt_tail[genvar_i]) begin
+                        tail_bit[genvar_i] <= 1;
+                    end
+                end
+            end
+
             always @(posedge clk) begin
                 if (mt_valid[genvar_i]) begin
                     if (genvar_i == 1) begin

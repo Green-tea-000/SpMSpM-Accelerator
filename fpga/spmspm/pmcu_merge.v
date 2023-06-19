@@ -19,6 +19,7 @@ module PMCUMerge #(
      input  wire                               i_rst,
      input  wire                               i_start,
      input  wire                               i_feedback,
+     input  wire                               i_last_round,
      output wire                               o_ready,
      input  wire [LWMT_N_WAYS*IDX_WIDTH-1 : 0] i_idx,
      input  wire [LWMT_N_WAYS-1 : 0]           i_idx_fbit, // finish bit
@@ -31,16 +32,20 @@ module PMCUMerge #(
      output wire [VAL_WIDTH-1 : 0]             o_val,
      output wire                               o_idx_val_valid,
      output wire                               o_next,
+     output wire                               o_tail,
      input  wire [MT_O_CREDIT_WIDTH-1 : 0]     i_credit);
 
 
-    localparam STATE_READY    = 1'b0;
-    localparam STATE_BUSY     = 1'b1;
+    localparam STATE_READY    = 2'h0;
+    localparam STATE_BUSY     = 2'h1;
+    localparam STATE_PADDING1 = 2'h2;
+    localparam STATE_PADDING2 = 2'h3;
 
     localparam STATE_OUTPUT   = 1'h0;
     localparam STATE_FEEDBACK = 1'h1;
 
     // information contained in each entry of an output FIFO (OFIFO):
+    //   - tail bit
     //   - feedback bit
     //   - finish bit
     //   - index
@@ -48,7 +53,7 @@ module PMCUMerge #(
     // OFIFO1 is implemented using BRAMs (read latency = 1 cycle)
     // OFIFO2 is implemented using SRLs or LUTRAMs (read latency = 0)
     // OFIFO2 is used to make implementation easier
-    localparam OFIFO_DATA_WIDTH  = 1 + 1 + IDX_WIDTH + VAL_WIDTH;
+    localparam OFIFO_DATA_WIDTH  = 1 + 1 + 1 + IDX_WIDTH + VAL_WIDTH;
     localparam OFIFO1_ADDR_WIDTH = LWMT_OFIFO_ADDR_WIDTH;
     localparam OFIFO2_ADDR_WIDTH = 3;
     localparam OFIFO2_LEN        = 2**OFIFO2_ADDR_WIDTH;
@@ -59,10 +64,14 @@ module PMCUMerge #(
     localparam OFIFO2_CREDIT_COUNTER_WIDTH = $clog2(OFIFO2_CREDIT_COUNTER_MAX + 1);
 
 
-    reg                                state_lwmt;
+    reg  [1:0]                         state_lwmt;
+    reg                                last_round;
+    wire                               tail_bit;
 
     reg                                state_ctrl;
     wire                               feedback_bit;
+
+    wire                               finish_bit;
 
     wire [LWMT_N_WAYS*IDX_WIDTH-1 : 0] lwmt_din_idx;
     wire [LWMT_N_WAYS-1 : 0]           lwmt_din_idx_fbit;
@@ -90,6 +99,7 @@ module PMCUMerge #(
     wire [OFIFO_DATA_WIDTH-1 : 0]      ofifo2_dout;
     wire                               ofifo2_empty;
 
+    wire                               ofifo_dout_tail;
     wire                               ofifo_dout_feedback;
     wire                               ofifo_dout_fbit;
     wire [IDX_WIDTH-1 : 0]             ofifo_dout_idx;
@@ -140,25 +150,41 @@ module PMCUMerge #(
                              !ofifo_dout_fbit && (credit_counter_mt_ififo > 0);
     assign o_next = !ofifo2_empty && !ofifo_dout_feedback &&
                     ofifo_dout_fbit && (credit_counter_mt_ififo > 0);
+    assign o_tail = ofifo_dout_tail;
 
 
+    assign tail_bit = (state_lwmt == STATE_PADDING1 || state_lwmt == STATE_PADDING2);
     assign feedback_bit = (state_ctrl == STATE_FEEDBACK);
+    assign finish_bit = (state_lwmt == STATE_PADDING1 || state_lwmt == STATE_PADDING2)? 0 : lwmt_dout_idx_fbit;
 
-    assign {ofifo_dout_feedback, ofifo_dout_fbit, ofifo_dout_idx, ofifo_dout_val} = ofifo2_dout;
+    assign {ofifo_dout_tail, ofifo_dout_feedback, ofifo_dout_fbit,
+            ofifo_dout_idx, ofifo_dout_val} = ofifo2_dout;
 
 
     always @(posedge clk) begin
         if (i_rst) begin
+            last_round <= 0;
             state_lwmt <= STATE_READY;
         end else begin
             case (state_lwmt)
                 STATE_READY: begin
+                    last_round <= i_last_round;
                     if (i_start) begin
                         state_lwmt <= STATE_BUSY;
                     end
                 end
-                default: begin // STATE_BUSY
+                STATE_BUSY: begin
                     if (lwmt_dout_valid && lwmt_dout_idx_fbit) begin
+                        state_lwmt <= (last_round)? STATE_PADDING1 : STATE_READY;
+                    end
+                end
+                STATE_PADDING1: begin
+                    if (lwmt_ofifo_ready) begin
+                        state_lwmt <= STATE_PADDING2;
+                    end
+                end
+                default: begin // STATE_PADDING2
+                    if (lwmt_ofifo_ready) begin
                         state_lwmt <= STATE_READY;
                     end
                 end
@@ -332,8 +358,9 @@ module PMCUMerge #(
     // end
 
 
-    assign ofifo1_wen = lwmt_dout_valid;
-    assign ofifo1_din = {feedback_bit, lwmt_dout_idx_fbit, lwmt_dout_idx, lwmt_dout_val};
+    assign ofifo1_wen = lwmt_dout_valid || ((state_lwmt == STATE_PADDING1 ||
+                                             state_lwmt == STATE_PADDING2) && lwmt_ofifo_ready);
+    assign ofifo1_din = {tail_bit, feedback_bit, finish_bit, lwmt_dout_idx, lwmt_dout_val};
     assign ofifo1_ren = !ofifo1_empty && (credit_counter_ofifo2 > 0);
 
     SyncFIFOBRAM #(

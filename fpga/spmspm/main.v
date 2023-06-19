@@ -114,6 +114,7 @@ module Main
      output wire [MT_N_WAYS*COL_WIDTH-1 : 0]               o_mt_col,
      output wire [MT_N_WAYS*VAL_WIDTH-1 : 0]               o_mt_val,
      output wire [MT_N_WAYS-1 : 0]                         o_mt_valid,
+     output wire [MT_N_WAYS-1 : 0]                         o_mt_tail,
      input  wire [MT_N_WAYS*MT_O_CREDIT_WIDTH-1 : 0]       i_mt_credit);
 
 
@@ -206,6 +207,7 @@ module Main
     wire [COL_WIDTH-1 : 0]         pmcu_mt_col[MT_N_WAYS-1 : 0];
     wire [VAL_WIDTH-1 : 0]         pmcu_mt_val[MT_N_WAYS-1 : 0];
     wire [MT_N_WAYS-1 : 0]         pmcu_mt_valid;
+    wire [MT_N_WAYS-1 : 0]         pmcu_mt_tail;
     wire [MT_O_CREDIT_WIDTH-1 : 0] pmcu_mt_credit[MT_N_WAYS-1 : 0];
 
     wire [MBL_N_HBM_CHANNELS-1 : 0]  pmcu2mbl_request[MT_N_WAYS-1 : 0];
@@ -242,6 +244,7 @@ module Main
             assign o_mt_col[genvar_i*COL_WIDTH +: COL_WIDTH] = pmcu_mt_col[genvar_i];
             assign o_mt_val[genvar_i*VAL_WIDTH +: VAL_WIDTH] = pmcu_mt_val[genvar_i];
             assign o_mt_valid[genvar_i] = pmcu_mt_valid[genvar_i];
+            assign o_mt_tail[genvar_i] = pmcu_mt_tail[genvar_i];
         end
     endgenerate
 
@@ -697,8 +700,8 @@ module Main
                     .o_mt_col(pmcu_mt_col[genvar_i]),
                     .o_mt_val(pmcu_mt_val[genvar_i]),
                     .o_mt_valid(pmcu_mt_valid[genvar_i]),
+                    .o_mt_tail(pmcu_mt_tail[genvar_i]),
                     .i_mt_credit(pmcu_mt_credit[genvar_i]));
-              
     end
 
 endmodule

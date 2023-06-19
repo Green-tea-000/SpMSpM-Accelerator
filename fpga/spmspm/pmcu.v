@@ -78,6 +78,7 @@ module PMCU #(
      output wire [COL_WIDTH-1 : 0]         o_mt_col,
      output wire [VAL_WIDTH-1 : 0]         o_mt_val,
      output wire                           o_mt_valid,
+     output wire                           o_mt_tail,
      input  wire [MT_O_CREDIT_WIDTH-1 : 0] i_mt_credit);
 
 
@@ -119,6 +120,7 @@ module PMCU #(
     //   4. interface to pmcu merge
     wire                               mul_merge_start;
     wire                               mul_merge_feedback;
+    wire                               mul_merge_last_round;
     wire                               mul_merge_ready;
     wire [LWMT_N_WAYS*COL_WIDTH-1 : 0] mul_merge_col;
     wire [LWMT_N_WAYS-1 : 0]           mul_merge_col_fbit;
@@ -131,6 +133,7 @@ module PMCU #(
     // pmcu merge
     wire                               merge_start;
     wire                               merge_feedback;
+    wire                               merge_last_round;
     wire                               merge_ready;
     wire [LWMT_N_WAYS*COL_WIDTH-1 : 0] merge_col;
     wire [LWMT_N_WAYS-1 : 0]           merge_col_fbit; // finish bit
@@ -143,6 +146,7 @@ module PMCU #(
     wire [VAL_WIDTH-1 : 0]             merge_out_val;
     wire                               merge_out_valid;
     wire                               merge_next;
+    wire                               merge_tail;
     wire [MT_O_CREDIT_WIDTH-1 : 0]     merge_credit;
 
     // row index FIFO
@@ -171,6 +175,7 @@ module PMCU #(
     assign o_mt_col = merge_out_col;
     assign o_mt_val = merge_out_val;
     assign o_mt_valid = merge_out_valid;
+    assign o_mt_tail = merge_tail;
 
 
     ////// pmcu mul
@@ -255,6 +260,7 @@ module PMCU #(
               // interface to pmcu merge
               .o_merge_start(mul_merge_start),
               .o_merge_feedback(mul_merge_feedback),
+              .o_merge_last_round(mul_merge_last_round),
               .i_merge_ready(mul_merge_ready),
               .o_merge_col(mul_merge_col),
               .o_merge_col_fbit(mul_merge_col_fbit),
@@ -289,6 +295,7 @@ module PMCU #(
 
     assign merge_start = mul_merge_start;
     assign merge_feedback = mul_merge_feedback;
+    assign merge_last_round = mul_merge_last_round;
     assign merge_col = mul_merge_col;
     assign merge_col_fbit = mul_merge_col_fbit;
     assign merge_col_valid = mul_merge_col_valid;
@@ -310,6 +317,7 @@ module PMCU #(
                 .i_rst(i_rst),
                 .i_start(merge_start),
                 .i_feedback(merge_feedback),
+                .i_last_round(merge_last_round),
                 .o_ready(merge_ready),
                 .i_idx(merge_col),
                 .i_idx_fbit(merge_col_fbit),
@@ -322,6 +330,7 @@ module PMCU #(
                 .o_val(merge_out_val),
                 .o_idx_val_valid(merge_out_valid),
                 .o_next(merge_next),
+                .o_tail(merge_tail),
                 .i_credit(merge_credit));
 
 endmodule
