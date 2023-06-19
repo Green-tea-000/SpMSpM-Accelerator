@@ -20,18 +20,26 @@ VIVADO_IP_AXIS_VIP_SLV_PKG = ./$(VIVADO_IP_DIR)/axis_vip_slv/sim/axis_vip_slv_pk
 VIVADO_IP_CLK_WIZ_0_0 = ./$(VIVADO_IP_DIR)/clk_wiz_0/clk_wiz_0.v
 VIVADO_IP_CLK_WIZ_0_1 = ./$(VIVADO_IP_DIR)/clk_wiz_0/clk_wiz_0_clk_wiz.v
 
+VERILOG_SRCS_SIM_MT = sim/krnl_mt_sim.sv sim/merge_tree_sim.v axis_interface.sv cas.v fifo_set.v krnl_mt.sv krnl_mt_axil_slave.sv merge_fifo_set.v merge_network.v merge_node.v merge_tree.v merge_tree_wrapper.sv mux_2to1.v sync_fifo.v
 
-VERILOG_SRCS = sim/krnl_mt_sim.sv sim/merge_tree_sim.v axis_interface.sv cas.v fifo_set.v krnl_mt.sv krnl_mt_axil_slave.sv merge_fifo_set.v merge_network.v merge_node.v merge_tree.v merge_tree_wrapper.sv mux_2to1.v sync_fifo.v
+VERILOG_SRCS = sim/main_sim.v cache.v cas.v data_serializer.v fifo_set.v index_val_distributor.v lw_merge_node.v lw_merge_tree.v main.v matrix_a_loader.v matrix_b_loader.v memory.v merge_fifo_set.v merge_network.v merge_node.v merge_tree.v multiplier.v mux_2to1.v pmcu.v pmcu_merge.v pmcu_mul.v pointer_index_converter.v round_robin_arbiter.v sync_fifo.v
 
-TIMESCALE    = -timescale=1ns/1ps
+TIMESCALE = -timescale=1ns/1ps
 
-TOP_GLBL     = glbl # defined in VIVADO_GLBL
-# TOP_MODULE   = MergeTreeSim
-TOP_MODULE   = KrnlMTSim
+TOP_GLBL = glbl # defined in VIVADO_GLBL
+
+TOP_MODULE = MainSim
+
+# TOP_MODULE_SIM_MT = MergeTreeSim
+TOP_MODULE_SIM_MT = KrnlMTSim
 
 .PHONY: all run clean
 
 all:
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VERILOG_SRCS)
+	$(ELABORATION) -o $(SIM_TARGET) -top $(TOP_MODULE)
+
+sim_mt:
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_GLBL)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIL_CLK_CONVERTER)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIL_VIP_MST) $(VIVADO_IP_AXIL_VIP_MST_PKG)
@@ -40,8 +48,8 @@ all:
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIS_VIP_MST) $(VIVADO_IP_AXIS_VIP_MST_PKG)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIS_VIP_SLV) $(VIVADO_IP_AXIS_VIP_SLV_PKG)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_CLK_WIZ_0_0) $(VIVADO_IP_CLK_WIZ_0_1)
-	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VERILOG_SRCS)
-	$(ELABORATION) -o $(SIM_TARGET) -top $(TOP_MODULE) -top $(TOP_GLBL)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VERILOG_SRCS_SIM_MT)
+	$(ELABORATION) -o $(SIM_TARGET) -top $(TOP_MODULE_SIM_MT) -top $(TOP_GLBL)
 
 run:
 	./${SIM_TARGET}

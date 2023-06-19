@@ -21,11 +21,11 @@ module IndexValDistributor
      // (index, value) tuples contained in the last data block from HBM
      // it is used only when i_index_val_tuples_last = 1
      input  wire [$clog2(N_TUPLES+1)-1 : 0]   i_index_val_tuples_num,
-     output wire                              o_index_val_tuples_req,
-     input  wire                              i_indices_req,
+     output wire                              o_index_val_tuples_request,
+     input  wire                              i_indices_request,
      output wire [N_WAYS*INDEX_WIDTH-1 : 0]   o_indices,
      output wire                              o_indices_valid,
-     input  wire                              i_vals_req,
+     input  wire                              i_vals_request,
      output wire [N_WAYS*VAL_WIDTH-1 : 0]     o_vals,
      output wire                              o_vals_valid,
      output wire [N_WAYS-1 : 0]               o_indices_vals_last);
@@ -63,7 +63,7 @@ module IndexValDistributor
             reg  [N_WAYS-1 : 0]             indices_vals_last;
 
 
-            assign o_index_val_tuples_req = (state == STATE_ACCUMULATE);
+            assign o_index_val_tuples_request = (state == STATE_ACCUMULATE);
             assign o_indices = indices;
             assign o_indices_valid = (state == STATE_DISTRIBUTE) || (state == STATE_FINISH);
             assign o_vals = vals;
@@ -83,10 +83,10 @@ module IndexValDistributor
                     case (state)
                         STATE_ACCUMULATE: begin
                             if (i_index_val_tuples_valid || last_flag) begin
-                                indices <= (K == 1)? din_indices :
-                                           {din_indices, indices[N_WAYS*INDEX_WIDTH-1 : N_TUPLES*INDEX_WIDTH]};
-                                vals <= (K == 1)? din_vals :
-                                        {din_vals, vals[N_WAYS*VAL_WIDTH-1 : N_TUPLES*VAL_WIDTH]};
+                                indices <= (din_indices << ((K-1)*N_TUPLES*INDEX_WIDTH)) |
+                                           (indices >> (N_TUPLES*INDEX_WIDTH));
+                                vals <= (din_vals << ((K-1)*N_TUPLES*VAL_WIDTH)) |
+                                        (vals >> (N_TUPLES*VAL_WIDTH));
 
                                 if (i_index_val_tuples_last) begin
                                     last_flag <= 1;
@@ -103,14 +103,14 @@ module IndexValDistributor
                         end
                         STATE_DISTRIBUTE: begin
                             counter <= 0;
-                            if (i_indices_req && i_vals_req) begin
+                            if (i_indices_request && i_vals_request) begin
                                 state <= (last_flag)? STATE_FINISH : STATE_ACCUMULATE;
                                 indices_vals_last <= {(N_WAYS){1'b1}};
                             end
                         end
                         default: begin // STATE_FINISH
                             last_flag <= 0;
-                            if (i_indices_req && i_vals_req) begin
+                            if (i_indices_request && i_vals_request) begin
                                 state <= STATE_ACCUMULATE;
                             end
                         end
@@ -138,7 +138,7 @@ module IndexValDistributor
             reg  [$clog2(N_TUPLES+1)-1 : 0]   indices_vals_remaining;
 
 
-            assign o_index_val_tuples_req = (state == STATE_IDLE);
+            assign o_index_val_tuples_request = (state == STATE_IDLE);
             assign o_indices = indices_out;
             assign o_indices_valid = (state == STATE_DISTRIBUTE) || (state == STATE_FINISH);
             assign o_vals = vals_out;
@@ -182,7 +182,7 @@ module IndexValDistributor
                             end
                         end
                         STATE_DISTRIBUTE: begin
-                            if (i_indices_req && i_vals_req) begin
+                            if (i_indices_request && i_vals_request) begin
                                 counter <= counter + 1;
                                 indices_in <= indices_in >> (N_WAYS * INDEX_WIDTH);
                                 vals_in <= vals_in >> (N_WAYS * VAL_WIDTH);
@@ -207,7 +207,7 @@ module IndexValDistributor
                         end
                         default: begin // STATE_FINISH
                             last_flag <= 0;
-                            if (i_indices_req && i_vals_req) begin
+                            if (i_indices_request && i_vals_request) begin
                                 indices_vals_last <= 0;
                                 state <= STATE_IDLE;
                             end
