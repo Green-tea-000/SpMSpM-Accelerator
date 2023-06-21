@@ -150,12 +150,14 @@ module MainSim;
 
     integer fd_ma_rptr;
     integer fd_ma_cv;
+    integer fd_partial[MT_N_WAYS-1 : 0];
     integer ma_rptr, ma_rptr_counter;
     integer ma_col, ma_val, ma_cv_counter;
     integer ma_rptr_mem_len;
     integer ma_cv_mem_len, ma_cv_mem_last_blk_size;
     integer ma_mem_addr, ma_mem_offset;
     integer ma_i, ma_j;
+    integer i;
 
     genvar genvar_i;
 
@@ -477,12 +479,22 @@ module MainSim;
     always @(posedge clk) begin
         if (sim_done) begin
             $display("simulation finished");
+            for (i = 0; i < MT_N_WAYS; i = i + 1) begin
+                $fclose(fd_partial[i]);
+            end
             $finish;
         end
     end
 
     generate
         for (genvar_i = 0; genvar_i < MT_N_WAYS; genvar_i = genvar_i + 1) begin
+            reg  [511:0] filename_partial;
+
+            initial begin
+                $sformat(filename_partial, "hw_partial%0d_coo.csv", genvar_i);
+                fd_partial[genvar_i] = $fopen(filename_partial, "w");
+            end
+
             always @(posedge clk) begin
                 if (rst) begin
                     tail_bit[genvar_i] <= 0;
@@ -500,6 +512,12 @@ module MainSim;
                                  mt_row[genvar_i*ROW_WIDTH +: ROW_WIDTH],
                                  mt_col[genvar_i*COL_WIDTH +: COL_WIDTH],
                                  mt_val[genvar_i*VAL_WIDTH +: VAL_WIDTH]);
+                    end
+                    if (!mt_tail[genvar_i]) begin
+                        $fdisplay(fd_partial[genvar_i], "%0d,%0d,%0d",
+                                  mt_row[genvar_i*ROW_WIDTH +: ROW_WIDTH],
+                                  mt_col[genvar_i*COL_WIDTH +: COL_WIDTH],
+                                  mt_val[genvar_i*VAL_WIDTH +: VAL_WIDTH]);
                     end
                 end
             end
