@@ -118,10 +118,11 @@ module PMCU #(
     wire [LWMT_N_WAYS*HBM_DATA_WIDTH-1 : 0]          mul_mbl_data;
     wire [LWMT_N_WAYS-1 : 0]                         mul_mbl_data_valid;
     //   4. interface to pmcu merge
-    wire                               mul_merge_start;
-    wire                               mul_merge_feedback;
-    wire                               mul_merge_last_round;
-    wire                               mul_merge_ready;
+    wire                               mul_merge_ctrl_feedback_prev;
+    wire                               mul_merge_ctrl_feedback;
+    wire                               mul_merge_ctrl_last_round;
+    wire                               mul_merge_ctrl_valid;
+    wire                               mul_merge_ctrl_fifo_ready;
     wire [LWMT_N_WAYS*COL_WIDTH-1 : 0] mul_merge_col;
     wire [LWMT_N_WAYS-1 : 0]           mul_merge_col_fbit;
     wire [LWMT_N_WAYS-1 : 0]           mul_merge_col_valid;
@@ -131,10 +132,11 @@ module PMCU #(
     wire [LWMT_N_WAYS-1 : 0]           mul_merge_val_fifo_ready;
 
     // pmcu merge
-    wire                               merge_start;
-    wire                               merge_feedback;
-    wire                               merge_last_round;
-    wire                               merge_ready;
+    wire                               merge_ctrl_feedback_prev;
+    wire                               merge_ctrl_feedback;
+    wire                               merge_ctrl_last_round;
+    wire                               merge_ctrl_valid;
+    wire                               merge_ctrl_fifo_ready;
     wire [LWMT_N_WAYS*COL_WIDTH-1 : 0] merge_col;
     wire [LWMT_N_WAYS-1 : 0]           merge_col_fbit; // finish bit
     wire [LWMT_N_WAYS-1 : 0]           merge_col_valid;
@@ -200,7 +202,8 @@ module PMCU #(
     assign mul_mbl_data = i_mbl_data;
     assign mul_mbl_data_valid = i_mbl_data_valid;
     //
-    assign mul_merge_ready = merge_ready;
+    // assign mul_merge_ready = merge_ready;
+    assign mul_merge_ctrl_fifo_ready = merge_ctrl_fifo_ready;
     assign mul_merge_col_fifo_ready = merge_col_fifo_ready;
     assign mul_merge_val_fifo_ready = merge_val_fifo_ready;
 
@@ -258,10 +261,11 @@ module PMCU #(
               .i_mbl_data(mul_mbl_data),
               .i_mbl_data_valid(mul_mbl_data_valid),
               // interface to pmcu merge
-              .o_merge_start(mul_merge_start),
-              .o_merge_feedback(mul_merge_feedback),
-              .o_merge_last_round(mul_merge_last_round),
-              .i_merge_ready(mul_merge_ready),
+              .o_merge_ctrl_feedback_prev(mul_merge_ctrl_feedback_prev),
+              .o_merge_ctrl_feedback(mul_merge_ctrl_feedback),
+              .o_merge_ctrl_last_round(mul_merge_ctrl_last_round),
+              .o_merge_ctrl_valid(mul_merge_ctrl_valid),
+              .i_merge_ctrl_fifo_ready(mul_merge_ctrl_fifo_ready),
               .o_merge_col(mul_merge_col),
               .o_merge_col_fbit(mul_merge_col_fbit),
               .o_merge_col_valid(mul_merge_col_valid),
@@ -293,9 +297,10 @@ module PMCU #(
 
     ////// pmcu merge
 
-    assign merge_start = mul_merge_start;
-    assign merge_feedback = mul_merge_feedback;
-    assign merge_last_round = mul_merge_last_round;
+    assign merge_ctrl_feedback_prev = mul_merge_ctrl_feedback_prev;
+    assign merge_ctrl_feedback = mul_merge_ctrl_feedback;
+    assign merge_ctrl_last_round = mul_merge_ctrl_last_round;
+    assign merge_ctrl_valid = mul_merge_ctrl_valid;
     assign merge_col = mul_merge_col;
     assign merge_col_fbit = mul_merge_col_fbit;
     assign merge_col_valid = mul_merge_col_valid;
@@ -315,10 +320,11 @@ module PMCU #(
     pmcu_merge (
                 .clk(clk),
                 .i_rst(i_rst),
-                .i_start(merge_start),
-                .i_feedback(merge_feedback),
-                .i_last_round(merge_last_round),
-                .o_ready(merge_ready),
+                .i_ctrl_feedback_prev(merge_ctrl_feedback_prev),
+                .i_ctrl_feedback(merge_ctrl_feedback),
+                .i_ctrl_last_round(merge_ctrl_last_round),
+                .i_ctrl_valid(merge_ctrl_valid),
+                .o_ctrl_fifo_ready(merge_ctrl_fifo_ready),
                 .i_idx(merge_col),
                 .i_idx_fbit(merge_col_fbit),
                 .i_idx_valid(merge_col_valid),

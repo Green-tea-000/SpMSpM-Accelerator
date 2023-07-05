@@ -63,10 +63,11 @@ module PMCUMul #(
      input  wire [LWMT_N_WAYS*HBM_DATA_WIDTH-1 : 0]          i_mbl_data,
      input  wire [LWMT_N_WAYS-1 : 0]                         i_mbl_data_valid,
      // interface to pmcu merge
-     output wire                               o_merge_start,
-     output wire                               o_merge_feedback,
-     output wire                               o_merge_last_round,
-     input  wire                               i_merge_ready,
+     output wire                               o_merge_ctrl_feedback_prev,
+     output wire                               o_merge_ctrl_feedback,
+     output wire                               o_merge_ctrl_last_round,
+     output wire                               o_merge_ctrl_valid,
+     input  wire                               i_merge_ctrl_fifo_ready,
      output wire [LWMT_N_WAYS*COL_WIDTH-1 : 0] o_merge_col,
      output wire [LWMT_N_WAYS-1 : 0]           o_merge_col_fbit,
      output wire [LWMT_N_WAYS-1 : 0]           o_merge_col_valid,
@@ -76,10 +77,10 @@ module PMCUMul #(
      input  wire [LWMT_N_WAYS-1 : 0]           i_merge_val_fifo_ready);
 
 
-    localparam STATE_INIT0 = 2'h0;
-    localparam STATE_INIT1 = 2'h1;
-    localparam STATE_READY = 2'h2;
-    localparam STATE_MUL   = 2'h3;
+    localparam STATE_INIT0    = 2'h0;
+    localparam STATE_INIT1    = 2'h1;
+    localparam STATE_READY    = 2'h2;
+    localparam STATE_WAIT_MBL = 2'h3;
 
     localparam LWMT_WAY_COUNTER_WIDTH = $clog2(LWMT_N_WAYS);
 
@@ -101,6 +102,9 @@ module PMCUMul #(
     localparam MBFL_CREDIT_COUNTER_WIDTH = $clog2(MBFL_CREDIT_COUNTER_MAX + 1);
 
     localparam MBFS_DATA_WIDTH = CV_WIDTH + 1;
+
+    // store values from matrix A loader (for each way of lightweight merge tree)
+    localparam MAVF_ADDR_WIDTH = 3;
 
     localparam SER_CREDIT_COUNTER_MAX = 2**MB_FIFO_ADDR_WIDTH_S;
     localparam SER_CREDIT_COUNTER_WIDTH = $clog2(SER_CREDIT_COUNTER_MAX + 1);
@@ -154,6 +158,7 @@ module PMCUMul #(
     reg                    mav_last_arrived;
     wire                   ma_data_last_arrived;
     reg                    ma_data_all_processed;
+    reg                    mbl_start;
 
     wire [LWMT_N_WAYS*HBM_DATA_WIDTH-1 : 0]       ser_din;
     wire [LWMT_N_WAYS*MBL_CV_BLK_IDX_WIDTH-1 : 0] ser_din_sidx;
@@ -166,7 +171,9 @@ module PMCUMul #(
     wire [LWMT_N_WAYS-1 : 0]                      ser_dout_valid;
     wire [LWMT_N_WAYS-1 : 0]                      ser_dout_credit;
 
-    wire [LWMT_N_WAYS-1 : 0]                      curr_round_din_last;
+    wire [LWMT_N_WAYS-1 : 0]                      curr_round_data_all_loaded;
+
+    wire [LWMT_N_WAYS-1 : 0]                      mavf_ready;
 
     integer i;
 
@@ -176,8 +183,11 @@ module PMCUMul #(
     ////////////////// interface to matrix A (ma) loader
 
     // always @(posedge clk) begin
-    //     if (ma_fifos_ren && (PMCU_ID == 1)) begin
-    //         $display("[pmcu_mul.v] PMCU %0d: (%0d, %0d, %0d)", PMCU_ID, mar_fifo_dout, mac_fifo_dout, mav_fifo_dout);
+    //     if (PMCU_ID == 1) begin
+    //         if (ma_fifos_ren) begin
+    //             $display("[pmcu_mul.v] PMCU %0d: (%0d, %0d, %0d)", PMCU_ID,
+    //                      mar_fifo_dout, mac_fifo_dout, mav_fifo_dout);
+    //         end
     //     end
     // end
 
@@ -290,6 +300,7 @@ module PMCUMul #(
             lwmt_feedback <= 0;
             lwmt_feedback_prev <= 0;
             ma_data_all_processed <= 0;
+            mbl_start <= 0;
             state <= STATE_INIT0;
         end else begin
             case (state)
@@ -348,20 +359,20 @@ module PMCUMul #(
                     end
                 end
                 STATE_READY: begin
-                    if (i_merge_ready && i_rfifo_ready) begin
-                        state <= STATE_MUL;
+                    if (i_merge_ctrl_fifo_ready && i_rfifo_ready && (&mavf_ready)) begin
+                        mbl_start <= 1;
+                        state <= STATE_WAIT_MBL;
                     end
                 end
-                default: begin // STATE_MUL
+                default: begin // STATE_WAIT_MBL
                     lwmt_wcounter <= 0;
 
-                    // if fbit is detected in the output ports of all mbfs fifos,
-                    // then return to STATE_INIT1 to start a new round
+                    mbl_start <= 0;
+
+                    // return to STATE_INIT1 to start a new round
                     // or to STATE_INIT0 in case this is the last round
-                    if (&curr_round_din_last) begin
+                    if (&curr_round_data_all_loaded) begin
                         macv_rf_valid <= 0;
-                        // if mar_fifo is empty then mac_fifo and mav_fifo are also empty,
-                        // so we only have to look at mar_fifo_empty
                         state <= (ma_data_all_processed)? STATE_INIT0 : STATE_INIT1;
                     end
                 end
@@ -373,20 +384,21 @@ module PMCUMul #(
     ////////////////// interface to output row index FIFO
     
     assign o_rfifo_din = mar_reg_out;
-    assign o_rfifo_din_valid = (state == STATE_READY) && !lwmt_feedback && i_merge_ready;
+    assign o_rfifo_din_valid = mbl_start && !lwmt_feedback;
 
 
     ////////////////// interface to matrix B (mb) loader
 
     generate
         for (genvar_i = 0; genvar_i < LWMT_N_WAYS; genvar_i = genvar_i + 1) begin
-            localparam STATE_MBL_IDLE               = 3'h0;
-            localparam STATE_MBL_REQUEST_1ST        = 3'h1;
-            localparam STATE_MBL_REQUEST_NEXT       = 3'h2;
-            localparam STATE_MBL_WAIT_BLK_INFO      = 3'h3;
-            localparam STATE_MBL_WAIT_BLK_DATA      = 3'h4;
-            localparam STATE_MBL_FINISH             = 3'h5;
-            localparam STATE_MBL_WAIT_MERGE_STARTED = 3'h6;
+            localparam STATE_MBL_IDLE          = 3'h0;
+            localparam STATE_MBL_REQUEST_1ST   = 3'h1;
+            localparam STATE_MBL_REQUEST_NEXT  = 3'h2;
+            localparam STATE_MBL_WAIT_BLK_INFO = 3'h3;
+            localparam STATE_MBL_WAIT_BLK_DATA = 3'h4;
+            localparam STATE_MBL_FINISH        = 3'h5;
+            localparam STATE_MBL_JOIN          = 3'h6;
+            localparam STATE_MBL_RESET         = 3'h7;
 
             reg  [2:0]                         state_mbl;
 
@@ -437,6 +449,8 @@ module PMCUMul #(
             wire [MBL_CV_BLK_IDX_WIDTH-1 : 0] mbfl_dout_eidx;
             wire                              mbfl_dout_fbit;
 
+            reg                               mb_data_all_loaded;
+
 
             // from matrix B data loader
             assign mbl_grant = i_mbl_grant[genvar_i];
@@ -452,7 +466,7 @@ module PMCUMul #(
             // to matrix B data loader
             assign o_mbl_request[genvar_i] = ((state_mbl == STATE_MBL_REQUEST_1ST) ||
                                               (state_mbl == STATE_MBL_REQUEST_NEXT)) &&
-                                             (mbfl_credit_counter > 0);
+                                             (mbl_burst_len > 0);
             assign o_mbl_request_1st[genvar_i] = (state_mbl == STATE_MBL_REQUEST_1ST);
             assign o_mbl_row[genvar_i*ROW_WIDTH +: ROW_WIDTH] = mac_reg_file[genvar_i];
             assign o_mbl_cv_blk_offset[genvar_i*MBL_CV_BLK_OFFSET_WIDTH +: MBL_CV_BLK_OFFSET_WIDTH] = blk_num_got;
@@ -468,6 +482,10 @@ module PMCUMul #(
             assign ser_din_fbit[genvar_i] = mbfl_dout_fbit;
 
 
+            // control signal
+            assign curr_round_data_all_loaded[genvar_i] = mb_data_all_loaded;
+
+
             always @(posedge clk) begin
                 if (i_rst) begin
                     state_mbl <= STATE_MBL_IDLE;
@@ -479,6 +497,7 @@ module PMCUMul #(
                     blk_counter <= 0;
                     blk_num_got <= 0;
                     blk_num_remained <= 0;
+                    mb_data_all_loaded <= 0;
                 end else begin
                     case (state_mbl)
                         STATE_MBL_IDLE: begin
@@ -495,11 +514,13 @@ module PMCUMul #(
 
                             mbl_burst_len <= mbfl_credit_counter;
 
-                            if (state == STATE_READY) begin
+                            if (mbl_start) begin
                                 if (macv_rf_valid[genvar_i]) begin
                                     state_mbl <= STATE_MBL_REQUEST_1ST;
                                 end else if (!(genvar_i == LWMT_N_WAYS-1 && lwmt_feedback_prev)) begin
                                     state_mbl <= STATE_MBL_FINISH;
+                                end else begin
+                                    state_mbl <= STATE_MBL_JOIN;
                                 end
                                 // if (PMCU_ID == 1) begin
                                 //     $display("[pmcu_mul.v] PMCU %0d, LWMT way %0d", PMCU_ID, genvar_i);
@@ -510,12 +531,20 @@ module PMCUMul #(
                             end
                         end
                         STATE_MBL_REQUEST_1ST: begin
+                            if (mbl_burst_len == 0) begin
+                                mbl_burst_len <= mbfl_credit_counter;
+                            end
+
                             if (mbl_grant) begin
                                 state_mbl <= STATE_MBL_WAIT_BLK_INFO;
                             end
                         end
                         STATE_MBL_REQUEST_NEXT: begin
                             blk_counter <= 0;
+
+                            if (mbl_burst_len == 0) begin
+                                mbl_burst_len <= mbfl_credit_counter;
+                            end
 
                             if (mbl_grant) begin
                                 state_mbl <= STATE_MBL_WAIT_BLK_DATA;
@@ -541,13 +570,15 @@ module PMCUMul #(
                                 end
 
                                 // if (PMCU_ID == 1) begin
-                                //     $display("[pmcu_mul.v] blk info (PMCU %0d, lwmt way %0d):", PMCU_ID, genvar_i);
+                                //     $display("[pmcu_mul.v] blk info (PMCU %0d, lwmt way %0d):",
+                                //              PMCU_ID, genvar_i);
                                 //     $display("  blk base = %0d", mbl_cv_blk_base);
                                 //     $display("  blk num  = %0d", mbl_cv_blk_num);
                                 //     $display("  blk sidx = %0d", mbl_cv_blk_sidx);
                                 //     $display("  blk eidx = %0d", mbl_cv_blk_eidx);
                                 //     $display("  burst length = %0d",
-                                //              ((mbl_burst_len > mbl_cv_blk_num)? mbl_cv_blk_num : mbl_burst_len));
+                                //              ((mbl_burst_len > mbl_cv_blk_num)?
+                                //               mbl_cv_blk_num : mbl_burst_len));
                                 // end
                             end
                         end
@@ -572,9 +603,13 @@ module PMCUMul #(
                                 end
 
                                 // if (PMCU_ID == 1) begin
-                                //     $display("[pmcu_mul.v] data from mbl (PMCU %0d, lwmt way %0d):", PMCU_ID, genvar_i);
+                                //     $display("[pmcu_mul.v] data from mbl (PMCU %0d, lwmt way %0d):",
+                                //              PMCU_ID, genvar_i);
+                                //     $display("  row = %0d, weight = %0d",
+                                //              mac_reg_file[genvar_i], mav_reg_file[genvar_i]);
+
                                 //     for (i = 0; i < MBL_CV_BLK_SIZE; i = i + 1) begin
-                                //         $display("  columne = %0d value = %0d",
+                                //         $display("  column = %0d, value = %0d",
                                 //                  mbl_data[i*CV_WIDTH+COL_LSB +: COL_WIDTH],
                                 //                  mbl_data[i*CV_WIDTH+VAL_LSB +: VAL_WIDTH]);
                                 //     end
@@ -583,13 +618,18 @@ module PMCUMul #(
                         end
                         STATE_MBL_FINISH: begin
                             if (mbfl_credit_counter > 0) begin
-                                state_mbl <= STATE_MBL_WAIT_MERGE_STARTED;
+                                state_mbl <= STATE_MBL_JOIN;
                             end
                         end
-                        default: begin // STATE_MBL_WAIT_MERGE_STARTED
-                            if (state == STATE_MUL) begin
-                                state_mbl <= STATE_MBL_IDLE;
+                        STATE_MBL_JOIN: begin
+                            mb_data_all_loaded <= 1;
+                            if (&curr_round_data_all_loaded) begin
+                                state_mbl <= STATE_MBL_RESET;
                             end
+                        end
+                        default: begin  // STATE_MBL_RESET
+                            mb_data_all_loaded <= 0;
+                            state_mbl <= STATE_MBL_IDLE;
                         end
                     endcase
                 end
@@ -703,11 +743,12 @@ module PMCUMul #(
     // end
 
 
-    ////////////////// interface to pmcu merge
-    
-    assign o_merge_start = (state == STATE_READY) && i_rfifo_ready;
-    assign o_merge_feedback = lwmt_feedback;
-    assign o_merge_last_round = ma_data_all_processed;
+    ////// interface to pmcu merge
+
+    assign o_merge_ctrl_feedback_prev = lwmt_feedback_prev;
+    assign o_merge_ctrl_feedback = lwmt_feedback;
+    assign o_merge_ctrl_last_round = ma_data_all_processed;
+    assign o_merge_ctrl_valid = mbl_start;
 
     generate
         for (genvar_i = 0; genvar_i < LWMT_N_WAYS; genvar_i = genvar_i + 1) begin
@@ -720,6 +761,12 @@ module PMCUMul #(
             wire [CV_WIDTH-1 : 0]        mbfs_dout_data;
             wire                         mbfs_dout_fbit;
 
+            wire                         mavf_wen;
+            wire [VAL_WIDTH-1 : 0]       mavf_din;
+            wire                         mavf_ren;
+            wire [VAL_WIDTH-1 : 0]       mavf_dout;
+            wire                         mavf_full;
+
             wire [VAL_WIDTH-1 : 0]       mul_a;
             wire                         mul_a_valid;
             wire                         mul_a_ready;
@@ -729,8 +776,6 @@ module PMCUMul #(
             wire [VAL_WIDTH-1 : 0]       mul_p;
             wire                         mul_p_valid;
             wire                         mul_p_ready;
-
-            reg                          mbfs_fbit_reg;
 
 
             assign o_merge_col[genvar_i*COL_WIDTH +: COL_WIDTH] = mbfs_dout_data[COL_LSB +: COL_WIDTH];
@@ -769,7 +814,8 @@ module PMCUMul #(
             // always @(posedge clk) begin
             //     if (PMCU_ID == 1) begin
             //         if (mbfs_ren) begin
-            //             $display("====== [pmcu_mul.v] output of mbfs (PMCU %0d, lwmt way %0d)", PMCU_ID, genvar_i);
+            //             $display("====== [pmcu_mul.v] output of mbfs (PMCU %0d, lwmt way %0d)",
+            //                      PMCU_ID, genvar_i);
             //             $display("  fbit = %0d", mbfs_dout_fbit);
             //             $display("  column = %0d, value = %0d",
             //                      mbfs_dout_data[COL_LSB +: COL_WIDTH],
@@ -779,26 +825,31 @@ module PMCUMul #(
             // end
 
 
-            // detect last input data of current round at mbfs's output
+            // FIFO storing values from matrix A loader
 
-            assign curr_round_din_last[genvar_i] = (genvar_i == LWMT_N_WAYS-1 && lwmt_feedback_prev)? 1 : mbfs_fbit_reg;
+            assign mavf_ready[genvar_i] = (genvar_i == LWMT_N_WAYS-1 && lwmt_feedback_prev)? 1 : !mavf_full;
 
-            always @(posedge clk) begin
-                if (i_rst) begin
-                    mbfs_fbit_reg <= 0;
-                end else begin
-                    if (mbfs_ren && mbfs_dout_fbit) begin
-                        mbfs_fbit_reg <= 1;
-                    end else if (state == STATE_INIT0 || state == STATE_INIT1) begin
-                        mbfs_fbit_reg <= 0;
-                    end
-                end
-            end
+            assign mavf_wen = (genvar_i == LWMT_N_WAYS-1 && lwmt_feedback_prev)? 0 : mbl_start;
+            assign mavf_din = mav_reg_file[genvar_i];
+            assign mavf_ren = mbfs_ren && mbfs_dout_fbit;
+
+            SyncFIFOSRL #(
+                          .DATA_WIDTH(VAL_WIDTH),
+                          .ADDR_WIDTH(MAVF_ADDR_WIDTH))
+            mavf (
+                  .clk(clk),
+                  .i_rst(i_rst),
+                  .i_wen(mavf_wen),
+                  .i_data(mavf_din),
+                  .i_ren(mavf_ren),
+                  .o_data(mavf_dout),
+                  .o_empty(),
+                  .o_full(mavf_full));
 
 
             // multiplier
 
-            assign mul_a = mav_reg_file[genvar_i];
+            assign mul_a = mavf_dout;
             assign mul_a_valid = mul_b_valid;
             assign mul_b = mbfs_dout_data[VAL_LSB +: VAL_WIDTH];
             assign mul_b_valid = !mbfs_empty && i_merge_col_fifo_ready[genvar_i];

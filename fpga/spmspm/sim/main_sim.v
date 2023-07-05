@@ -90,7 +90,7 @@ module MainSim;
     // lightweight merge tree (LWMT): LWMT_N_WAYS must be a power of 2
     localparam LWMT_N_WAYS            = 4;
     localparam LWMT_IFIFO_ADDR_WIDTH  = 3;
-    localparam LWMT_OFIFO_ADDR_WIDTH  = 12;
+    localparam LWMT_OFIFO_ADDR_WIDTH  = 15;//12;
     ////// high-performance merge tree (MT)
     // each merge tree way is equipped with
     // 2 input merge FIFOs of length MT_MERGE_FIFO_LEN
@@ -489,6 +489,7 @@ module MainSim;
     generate
         for (genvar_i = 0; genvar_i < MT_N_WAYS; genvar_i = genvar_i + 1) begin
             reg  [511:0] filename_partial;
+            reg  [63:0]  counter;
 
             initial begin
                 $sformat(filename_partial, "hw_partial%0d_coo.csv", genvar_i);
@@ -498,9 +499,23 @@ module MainSim;
             always @(posedge clk) begin
                 if (rst) begin
                     tail_bit[genvar_i] <= 0;
+                    counter <= 0;
                 end else begin
                     if (mt_valid[genvar_i] && mt_tail[genvar_i]) begin
                         tail_bit[genvar_i] <= 1;
+                    end
+
+                    if (mt_valid[genvar_i]) begin
+                        if (!mt_tail[genvar_i]) begin
+                            counter <= counter + 1;
+                            if ((counter + 1) % 1000 == 0) begin
+                                $display("[mt way %0d] number of output records (excl tails) = %0d",
+                                         genvar_i, counter + 1);
+                            end
+                        end else if (!tail_bit[genvar_i]) begin
+                            $display("[mt way %0d] number of output records (excl tails) = %0d [done]",
+                                     genvar_i, counter);
+                        end
                     end
                 end
             end
@@ -508,10 +523,10 @@ module MainSim;
             always @(posedge clk) begin
                 if (mt_valid[genvar_i]) begin
                     if (genvar_i == 1) begin
-                        $display("PMCU %0d: row = %0d, column = %0d, value = %0d", genvar_i,
-                                 mt_row[genvar_i*ROW_WIDTH +: ROW_WIDTH],
-                                 mt_col[genvar_i*COL_WIDTH +: COL_WIDTH],
-                                 mt_val[genvar_i*VAL_WIDTH +: VAL_WIDTH]);
+                        // $display("PMCU %0d: row = %0d, column = %0d, value = %0d", genvar_i,
+                        //          mt_row[genvar_i*ROW_WIDTH +: ROW_WIDTH],
+                        //          mt_col[genvar_i*COL_WIDTH +: COL_WIDTH],
+                        //          mt_val[genvar_i*VAL_WIDTH +: VAL_WIDTH]);
                     end
                     if (!mt_tail[genvar_i]) begin
                         $fdisplay(fd_partial[genvar_i], "%0d,%0d,%0d",

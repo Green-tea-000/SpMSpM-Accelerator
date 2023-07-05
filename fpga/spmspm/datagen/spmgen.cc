@@ -1,9 +1,12 @@
 #include "util.h"
 
 int main() {
-    int n_rows = 10;
-    int n_cols = 10;
-    double density = 0.3;
+    // int n_rows = 10;
+    // int n_cols = 10;
+    // double density = 0.3;
+    int n_rows = 100;
+    int n_cols = 100;
+    double density = 0.5;
     int value_max = 30;
     spm::SparseMatrixFormat format = spm::kCSR;
     int rand_seed = 123456;
