@@ -277,7 +277,7 @@ module PMCU #(
 
     ////// output row index FIFO
 
-    assign rfifo_wen = !rfifo_full && mul_rfifo_din_valid;
+    assign rfifo_wen = mul_rfifo_din_valid;
     assign rfifo_din = mul_rfifo_din;
     assign rfifo_ren = merge_next;
 

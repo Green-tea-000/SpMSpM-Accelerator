@@ -284,7 +284,7 @@ module PMCUMerge #(
 
     assign ctrl_fifo_ready = !ctrl_fifo1_full && !ctrl_fifo2_full;
 
-    assign ctrl_fifo1_wen = ctrl_fifo_ready && i_ctrl_valid;
+    assign ctrl_fifo1_wen = i_ctrl_valid;
     assign ctrl_fifo1_din = i_ctrl_feedback_prev;
     assign ctrl_fifo1_ren = lwmt_din_valid[LWMT_N_WAYS-1] && lwmt_din_idx_fbit[LWMT_N_WAYS-1];
 
