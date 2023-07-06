@@ -37,20 +37,14 @@ module PMCUMerge #(
      input  wire [MT_O_CREDIT_WIDTH-1 : 0]     i_credit);
 
 
-    localparam STATE_NORMAL   = 2'h0;
-    localparam STATE_PADDING1 = 2'h2;
-    localparam STATE_PADDING2 = 2'h3;
-
     localparam IFIFO_IDX_ADDR_WIDTH = 3;
     localparam IFIFO_IDX_DATA_WIDTH = 1 + IDX_WIDTH; // finish bit + idx
 
     localparam IFIFO_VAL_ADDR_WIDTH = 3;
     localparam IFIFO_VAL_DATA_WIDTH = VAL_WIDTH; // value
 
-    localparam CTRL_FIFO1_ADDR_WIDTH = 6;
-    localparam CTRL_FIFO1_DATA_WIDTH = 1; // feedback_prev
-    localparam CTRL_FIFO2_ADDR_WIDTH = 6;
-    localparam CTRL_FIFO2_DATA_WIDTH = 1 + 1; // feedback + last_round
+    localparam CTRL_FIFO_ADDR_WIDTH = 6;
+    localparam CTRL_FIFO_DATA_WIDTH = 1; // feedback_prev
 
     // information contained in each entry of an output FIFO (OFIFO):
     //   - tail bit
@@ -64,6 +58,7 @@ module PMCUMerge #(
     localparam OFIFO_DATA_WIDTH  = 1 + 1 + 1 + IDX_WIDTH + VAL_WIDTH;
     localparam OFIFO1_ADDR_WIDTH = LWMT_OFIFO_ADDR_WIDTH;
     localparam OFIFO2_ADDR_WIDTH = 3;
+    localparam OFIFO1_LEN        = 2**OFIFO1_ADDR_WIDTH;
     localparam OFIFO2_LEN        = 2**OFIFO2_ADDR_WIDTH;
 
     localparam MT_IFIFO_CREDIT_COUNTER_MAX = 2 * MT_MERGE_FIFO_LEN;
@@ -78,49 +73,39 @@ module PMCUMerge #(
     wire [LWMT_N_WAYS-1 : 0]           index_value_valid;
     wire [LWMT_N_WAYS-1 : 0]           index_value_request;
 
-    wire                               ctrl_fifo1_wen;
-    wire [CTRL_FIFO1_DATA_WIDTH-1 : 0] ctrl_fifo1_din;
-    wire                               ctrl_fifo1_ren;
-    wire [CTRL_FIFO1_DATA_WIDTH-1 : 0] ctrl_fifo1_dout;
-    wire                               ctrl_fifo1_empty;
-    wire                               ctrl_fifo1_full;
-
-    wire                               ctrl_fifo2_wen;
-    wire [CTRL_FIFO2_DATA_WIDTH-1 : 0] ctrl_fifo2_din;
-    wire                               ctrl_fifo2_ren;
-    wire [CTRL_FIFO2_DATA_WIDTH-1 : 0] ctrl_fifo2_dout;
-    wire                               ctrl_fifo2_empty;
-    wire                               ctrl_fifo2_full;
+    wire                               ctrl_fifo_wen;
+    wire [CTRL_FIFO_DATA_WIDTH-1 : 0]  ctrl_fifo_din;
+    wire                               ctrl_fifo_ren;
+    wire [CTRL_FIFO_DATA_WIDTH-1 : 0]  ctrl_fifo_dout;
+    wire                               ctrl_fifo_empty;
+    wire                               ctrl_fifo_full;
 
     wire                               ctrl_fifo_ready;
 
-    wire                               ctrl_feedback;
     wire                               ctrl_feedback_prev;
-    wire                               ctrl_last_round;
 
     wire [LWMT_N_WAYS*IDX_WIDTH-1 : 0] lwmt_din_idx;
     wire [LWMT_N_WAYS-1 : 0]           lwmt_din_idx_fbit;
     wire [LWMT_N_WAYS*VAL_WIDTH-1 : 0] lwmt_din_val;
     wire [LWMT_N_WAYS-1 : 0]           lwmt_din_valid;
     wire [LWMT_N_WAYS-1 : 0]           lwmt_ififo_ready;
+    wire                               lwmt_ctrl_feedback;
+    wire                               lwmt_ctrl_last_round;
+    wire                               lwmt_ctrl_valid;
+    wire                               lwmt_ctrl_fifo_ready;
     wire [IDX_WIDTH-1 : 0]             lwmt_dout_idx;
-    wire                               lwmt_dout_idx_fbit;
     wire [VAL_WIDTH-1 : 0]             lwmt_dout_val;
     wire                               lwmt_dout_valid;
-    wire                               lwmt_ofifo_ready;
-
-    reg  [1:0]                         state_lwmt;
-
-    wire                               tail_bit;
-    wire                               feedback_bit;
-    wire                               finish_bit;
+    wire                               lwmt_dout_tail;
+    wire                               lwmt_dout_feedback;
+    wire                               lwmt_dout_finish;
+    wire                               lwmt_dout_credit;
 
     wire                               ofifo1_wen;
     wire [OFIFO_DATA_WIDTH-1 : 0]      ofifo1_din;
     wire                               ofifo1_ren;
     wire [OFIFO_DATA_WIDTH-1 : 0]      ofifo1_dout;
     wire                               ofifo1_empty;
-    wire                               ofifo1_full;
 
     wire                               ofifo2_wen;
     wire [OFIFO_DATA_WIDTH-1 : 0]      ofifo2_din;
@@ -271,7 +256,7 @@ module PMCUMerge #(
         for (genvar_i = 0; genvar_i < LWMT_N_WAYS; genvar_i = genvar_i + 1) begin
             if (genvar_i == LWMT_N_WAYS-1) begin
                 assign index_value_request[genvar_i] = lwmt_ififo_ready[genvar_i] &&
-                                                       !ctrl_fifo1_empty &&
+                                                       !ctrl_fifo_empty &&
                                                        !ctrl_feedback_prev;
             end else begin
                 assign index_value_request[genvar_i] = lwmt_ififo_ready[genvar_i];
@@ -282,46 +267,26 @@ module PMCUMerge #(
 
     ////// control signals from pmcu mul
 
-    assign ctrl_fifo_ready = !ctrl_fifo1_full && !ctrl_fifo2_full;
+    assign ctrl_fifo_ready = !ctrl_fifo_full && lwmt_ctrl_fifo_ready;
 
-    assign ctrl_fifo1_wen = i_ctrl_valid;
-    assign ctrl_fifo1_din = i_ctrl_feedback_prev;
-    assign ctrl_fifo1_ren = lwmt_din_valid[LWMT_N_WAYS-1] && lwmt_din_idx_fbit[LWMT_N_WAYS-1];
+    assign ctrl_fifo_wen = i_ctrl_valid;
+    assign ctrl_fifo_din = i_ctrl_feedback_prev;
+    assign ctrl_fifo_ren = lwmt_din_valid[LWMT_N_WAYS-1] && lwmt_din_idx_fbit[LWMT_N_WAYS-1];
 
-    assign ctrl_feedback_prev = ctrl_fifo1_dout;
-
-    SyncFIFOSRL #(
-                  .DATA_WIDTH(CTRL_FIFO1_DATA_WIDTH),
-                  .ADDR_WIDTH(CTRL_FIFO1_ADDR_WIDTH))
-    ctrl_fifo1 (
-                .clk(clk),
-                .i_rst(i_rst),
-                .i_wen(ctrl_fifo1_wen),
-                .i_data(ctrl_fifo1_din),
-                .i_ren(ctrl_fifo1_ren),
-                .o_data(ctrl_fifo1_dout),
-                .o_empty(ctrl_fifo1_empty),
-                .o_full(ctrl_fifo1_full));
-
-
-    assign ctrl_fifo2_wen = ctrl_fifo1_wen;
-    assign ctrl_fifo2_din = {i_ctrl_feedback, i_ctrl_last_round};
-    assign ctrl_fifo2_ren = lwmt_dout_valid && lwmt_dout_idx_fbit;
-
-    assign {ctrl_feedback, ctrl_last_round} = ctrl_fifo2_dout;
+    assign ctrl_feedback_prev = ctrl_fifo_dout;
 
     SyncFIFOSRL #(
-                  .DATA_WIDTH(CTRL_FIFO2_DATA_WIDTH),
-                  .ADDR_WIDTH(CTRL_FIFO2_ADDR_WIDTH))
-    ctrl_fifo2 (
-                .clk(clk),
-                .i_rst(i_rst),
-                .i_wen(ctrl_fifo2_wen),
-                .i_data(ctrl_fifo2_din),
-                .i_ren(ctrl_fifo2_ren),
-                .o_data(ctrl_fifo2_dout),
-                .o_empty(ctrl_fifo2_empty),
-                .o_full(ctrl_fifo2_full));
+                  .DATA_WIDTH(CTRL_FIFO_DATA_WIDTH),
+                  .ADDR_WIDTH(CTRL_FIFO_ADDR_WIDTH))
+    ctrl_fifo (
+               .clk(clk),
+               .i_rst(i_rst),
+               .i_wen(ctrl_fifo_wen),
+               .i_data(ctrl_fifo_din),
+               .i_ren(ctrl_fifo_ren),
+               .o_data(ctrl_fifo_dout),
+               .o_empty(ctrl_fifo_empty),
+               .o_full(ctrl_fifo_full));
 
 
     ////// input data for the last way of lightweight merge tree
@@ -376,7 +341,7 @@ module PMCUMerge #(
                 assign lwmt_din_idx[genvar_i*IDX_WIDTH +: IDX_WIDTH] = mux_idx_out;
                 assign lwmt_din_idx_fbit[genvar_i] = mux_idx_fbit_out;
                 assign lwmt_din_val[genvar_i*VAL_WIDTH +: VAL_WIDTH] = mux_val_out;
-                assign lwmt_din_valid[genvar_i] = lwmt_ififo_ready[genvar_i] && !ctrl_fifo1_empty &&
+                assign lwmt_din_valid[genvar_i] = lwmt_ififo_ready[genvar_i] && !ctrl_fifo_empty &&
                                                   ((ctrl_feedback_prev && !ofifo2_empty && ofifo_dout_feedback) ||
                                                    (!ctrl_feedback_prev && index_value_valid[genvar_i]));
             end else begin
@@ -388,14 +353,19 @@ module PMCUMerge #(
         end
     endgenerate
 
-    assign lwmt_ofifo_ready = !ofifo1_full;
+    assign lwmt_ctrl_feedback = i_ctrl_feedback;
+    assign lwmt_ctrl_last_round = i_ctrl_last_round;
+    assign lwmt_ctrl_valid = i_ctrl_valid;
+
+    assign lwmt_dout_credit = ofifo1_ren;
 
     LwMergeTree #(
                   .PMCU_ID(PMCU_ID),
                   .IDX_WIDTH(IDX_WIDTH),
                   .VAL_WIDTH(VAL_WIDTH),
                   .N_WAYS(LWMT_N_WAYS),
-                  .IFIFO_ADDR_WIDTH(LWMT_IFIFO_ADDR_WIDTH))
+                  .IFIFO_ADDR_WIDTH(LWMT_IFIFO_ADDR_WIDTH),
+                  .OFIFO_CREDIT_COUNTER_MAX(OFIFO1_LEN))
     lwmt (
           .clk(clk),
           .i_rst(i_rst),
@@ -404,48 +374,29 @@ module PMCUMerge #(
           .i_val(lwmt_din_val),
           .i_idx_val_valid(lwmt_din_valid),
           .o_ready(lwmt_ififo_ready),
+          .i_ctrl_feedback(lwmt_ctrl_feedback),
+          .i_ctrl_last_round(lwmt_ctrl_last_round),
+          .i_ctrl_valid(lwmt_ctrl_valid),
+          .o_ctrl_fifo_ready(lwmt_ctrl_fifo_ready),
           .o_idx(lwmt_dout_idx),
-          .o_idx_fbit(lwmt_dout_idx_fbit),
           .o_val(lwmt_dout_val),
           .o_idx_val_valid(lwmt_dout_valid),
-          .i_ready(lwmt_ofifo_ready));
+          .o_tail_bit(lwmt_dout_tail),
+          .o_feedback_bit(lwmt_dout_feedback),
+          .o_finish_bit(lwmt_dout_finish),
+          .i_credit(lwmt_dout_credit));
 
 
     // always @(posedge clk) begin
     //     if (PMCU_ID == 1) begin
     //         if (lwmt_dout_valid) begin
     //             $display("@@@@@@ [pmcu_merge.v] lwmt output (PMCU %0d)", PMCU_ID);
-    //             $display("  feedback bit = %0d", feedback_bit);
-    //             $display("  fbit = %0d", lwmt_dout_idx_fbit);
+    //             $display("  feedback bit = %0d", lwmt_dout_feedback);
+    //             $display("  fbit = %0d", lwmt_dout_finish);
     //             $display("  column = %0d, value = %0d", lwmt_dout_idx, lwmt_dout_val);
     //         end
     //     end
     // end
-
-
-    always @(posedge clk) begin
-        if (i_rst) begin
-            state_lwmt <= STATE_NORMAL;
-        end else begin
-            case (state_lwmt)
-                STATE_NORMAL: begin
-                    if (ctrl_last_round && lwmt_dout_valid && lwmt_dout_idx_fbit) begin
-                        state_lwmt <= STATE_PADDING1;
-                    end
-                end
-                STATE_PADDING1: begin
-                    if (lwmt_ofifo_ready) begin
-                        state_lwmt <= STATE_PADDING2;
-                    end
-                end
-                STATE_PADDING2: begin
-                    if (lwmt_ofifo_ready) begin
-                        state_lwmt <= STATE_NORMAL;
-                    end
-                end
-            endcase
-        end
-    end
 
 
     ////// output fifos
@@ -473,14 +424,8 @@ module PMCUMerge #(
     end
 
 
-    assign tail_bit = (state_lwmt == STATE_PADDING1 || state_lwmt == STATE_PADDING2);
-    assign feedback_bit = (state_lwmt == STATE_PADDING1 || state_lwmt == STATE_PADDING2)? 0 : ctrl_feedback;
-    assign finish_bit = (state_lwmt == STATE_PADDING1 || state_lwmt == STATE_PADDING2)? 0 : lwmt_dout_idx_fbit;
-
-
-    assign ofifo1_wen = lwmt_dout_valid || ((state_lwmt == STATE_PADDING1 ||
-                                             state_lwmt == STATE_PADDING2) && lwmt_ofifo_ready);
-    assign ofifo1_din = {tail_bit, feedback_bit, finish_bit, lwmt_dout_idx, lwmt_dout_val};
+    assign ofifo1_wen = lwmt_dout_valid;
+    assign ofifo1_din = {lwmt_dout_tail, lwmt_dout_feedback, lwmt_dout_finish, lwmt_dout_idx, lwmt_dout_val};
     assign ofifo1_ren = !ofifo1_empty && (credit_counter_ofifo2 > 0);
 
     SyncFIFOBRAM #(
@@ -494,7 +439,7 @@ module PMCUMerge #(
             .i_ren(ofifo1_ren),
             .o_data(ofifo1_dout),
             .o_empty(ofifo1_empty),
-            .o_full(ofifo1_full));
+            .o_full());
 
 
     always @(posedge clk) begin
@@ -507,7 +452,7 @@ module PMCUMerge #(
     assign ofifo2_ren = !ofifo2_empty &&
                         ((!ofifo_dout_feedback && ((credit_counter_mt_ififo > 0) || ofifo_dout_fbit)) ||
                          (ofifo_dout_feedback && lwmt_ififo_ready[LWMT_N_WAYS-1] &&
-                          !ctrl_fifo1_empty && ctrl_feedback_prev));
+                          !ctrl_fifo_empty && ctrl_feedback_prev));
 
     assign {ofifo_dout_tail, ofifo_dout_feedback, ofifo_dout_fbit,
             ofifo_dout_idx, ofifo_dout_val} = ofifo2_dout;
