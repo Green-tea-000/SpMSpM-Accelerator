@@ -47,28 +47,32 @@ module MatrixALoader
      output wire                             o_vals_valid,
      output wire [MT_N_WAYS-1 : 0]           o_cols_vals_last);
 
+
+    localparam CV_BLK_SIZE = HBM_DATA_WIDTH / CV_WIDTH;
+
+
     // pointer-to-row converter
-    wire [HBM_DATA_WIDTH-1 : 0]      prc_pointers;
-    wire                             prc_pointers_valid;
-    wire                             prc_pointers_request;
-    wire                             prc_rows_request;
-    wire [MT_N_WAYS*ROW_WIDTH-1 : 0] prc_rows;
-    wire                             prc_rows_valid;
-    wire [MT_N_WAYS-1 : 0]           prc_rows_last;
+    wire [HBM_DATA_WIDTH-1 : 0]        prc_pointers;
+    wire                               prc_pointers_valid;
+    wire                               prc_pointers_request;
+    wire                               prc_rows_request;
+    wire [MT_N_WAYS*ROW_WIDTH-1 : 0]   prc_rows;
+    wire                               prc_rows_valid;
+    wire [MT_N_WAYS-1 : 0]             prc_rows_last;
 
     // column-value distributor
-    wire [HBM_DATA_WIDTH-1 : 0]      cvd_cv_tuples;
-    wire                             cvd_cv_tuples_valid;
-    wire                             cvd_cv_tuples_last;
-    wire [$clog2(MT_N_WAYS+1)-1 : 0] cvd_cv_tuples_num;
-    wire                             cvd_cv_tuples_request;
-    wire                             cvd_cols_request;
-    wire [MT_N_WAYS*COL_WIDTH-1 : 0] cvd_cols;
-    wire                             cvd_cols_valid;
-    wire                             cvd_vals_request;
-    wire [MT_N_WAYS*VAL_WIDTH-1 : 0] cvd_vals;
-    wire                             cvd_vals_valid;
-    wire [MT_N_WAYS-1 : 0]           cvd_cols_vals_last;
+    wire [HBM_DATA_WIDTH-1 : 0]        cvd_cv_tuples;
+    wire                               cvd_cv_tuples_valid;
+    wire                               cvd_cv_tuples_last;
+    wire [$clog2(CV_BLK_SIZE+1)-1 : 0] cvd_cv_tuples_num;
+    wire                               cvd_cv_tuples_request;
+    wire                               cvd_cols_request;
+    wire [MT_N_WAYS*COL_WIDTH-1 : 0]   cvd_cols;
+    wire                               cvd_cols_valid;
+    wire                               cvd_vals_request;
+    wire [MT_N_WAYS*VAL_WIDTH-1 : 0]   cvd_vals;
+    wire                               cvd_vals_valid;
+    wire [MT_N_WAYS-1 : 0]             cvd_cols_vals_last;
 
 
     assign o_row_pointers_request = prc_pointers_request;
@@ -143,7 +147,7 @@ module MatrixALoader
     assign cvd_cv_tuples = i_cv_tuples;
     assign cvd_cv_tuples_valid = i_cv_tuples_valid && i_cv_blk_info_valid;
     assign cvd_cv_tuples_last = i_cv_blk_info[CV_BLK_INFO_WIDTH-1];
-    assign cvd_cv_tuples_num = i_cv_blk_info[$clog2(MT_N_WAYS+1)-1 : 0];
+    assign cvd_cv_tuples_num = i_cv_blk_info[$clog2(CV_BLK_SIZE+1)-1 : 0];
     assign cvd_cols_request = i_cols_request;
     assign cvd_vals_request = i_vals_request;
 
@@ -153,7 +157,7 @@ module MatrixALoader
                           .TUPLE_WIDTH(CV_WIDTH),
                           .VAL_LSB(VAL_LSB),
                           .INDEX_LSB(COL_LSB),
-                          .N_TUPLES(HBM_DATA_WIDTH/CV_WIDTH),
+                          .N_TUPLES(CV_BLK_SIZE),
                           .N_WAYS(MT_N_WAYS))
     cvd (
          .clk(clk),
