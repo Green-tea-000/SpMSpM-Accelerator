@@ -164,8 +164,23 @@ module MainSim;
 
     ////// matrix A
 
-    reg  [HBM_DATA_WIDTH-1 : 0] ma_rptr_mem[SPMDATA_MEM_LEN-1 : 0];
-    reg  [HBM_DATA_WIDTH-1 : 0] ma_cv_mem[SPMDATA_MEM_LEN-1 : 0];
+    localparam MA_STATE_IDLE     = 2'h0;
+    localparam MA_STATE_WAIT     = 2'h1;
+    localparam MA_STATE_MEM_READ = 2'h2;
+
+    localparam MA_WCOUNTER_MAX   = 16;
+    localparam MA_WCOUNTER_WIDTH = $clog2(MA_WCOUNTER_MAX + 1);
+
+    reg  [HBM_DATA_WIDTH-1 : 0]    ma_rptr_mem[SPMDATA_MEM_LEN-1 : 0];
+    reg  [HBM_DATA_WIDTH-1 : 0]    ma_cv_mem[SPMDATA_MEM_LEN-1 : 0];
+
+    reg  [1:0]                     ma_rptr_state;
+    reg  [1:0]                     ma_cv_state;
+
+    reg  [MA_WCOUNTER_WIDTH-1 : 0] ma_rptr_wait_cycles;
+    reg  [MA_WCOUNTER_WIDTH-1 : 0] ma_rptr_wait_counter;
+    reg  [MA_WCOUNTER_WIDTH-1 : 0] ma_cv_wait_cycles;
+    reg  [MA_WCOUNTER_WIDTH-1 : 0] ma_cv_wait_counter;
 
     initial begin
         for (ma_i = 0; ma_i < SPMDATA_MEM_LEN; ma_i = ma_i + 1) begin
@@ -229,8 +244,58 @@ module MainSim;
         $fclose(fd_ma_cv);
     end
 
-    assign ma_rptr_valid = (ma_rptr_mem_addr < ma_rptr_mem_len);
-    assign ma_cv_valid = (ma_cv_mem_addr < ma_cv_mem_len);
+    always @(posedge clk) begin
+        if (rst) begin
+            ma_rptr_state <= MA_STATE_IDLE;
+            ma_cv_state <= MA_STATE_IDLE;
+        end else begin
+            // ma_rptr_state
+            case (ma_rptr_state)
+                MA_STATE_IDLE: begin
+                    // random number from 1 to MA_WCOUNTER_MAX
+                    ma_rptr_wait_cycles <= $urandom_range(MA_WCOUNTER_MAX, 1);
+                    ma_rptr_wait_counter <= 0;
+
+                    ma_rptr_state <= MA_STATE_WAIT;
+                end
+                MA_STATE_WAIT: begin
+                    ma_rptr_wait_counter <= ma_rptr_wait_counter + 1;
+                    if (ma_rptr_wait_counter == ma_rptr_wait_cycles - 1) begin
+                        ma_rptr_state <= MA_STATE_MEM_READ;
+                    end
+                end
+                default: begin // MA_STATE_MEM_READ
+                    if (mal_row_pointers_request) begin
+                        ma_rptr_state <= MA_STATE_IDLE;
+                    end
+                end
+            endcase
+
+            // ma_cv_state
+            case (ma_cv_state)
+                MA_STATE_IDLE: begin
+                    // random number from 1 to MA_WCOUNTER_MAX
+                    ma_cv_wait_cycles <= $urandom_range(MA_WCOUNTER_MAX, 1);
+                    ma_cv_wait_counter <= 0;
+                    ma_cv_state <= MA_STATE_WAIT;
+                end
+                MA_STATE_WAIT: begin
+                    ma_cv_wait_counter <= ma_cv_wait_counter + 1;
+                    if (ma_cv_wait_counter == ma_cv_wait_cycles - 1) begin
+                        ma_cv_state <= MA_STATE_MEM_READ;
+                    end
+                end
+                default: begin // MA_STATE_MEM_READ
+                    if (mal_cv_tuples_request && mal_cv_blk_info_request) begin
+                        ma_cv_state <= MA_STATE_IDLE;
+                    end
+                end
+            endcase
+        end
+    end
+
+    assign ma_rptr_valid = (ma_rptr_mem_addr < ma_rptr_mem_len) && (ma_rptr_state == MA_STATE_MEM_READ);
+    assign ma_cv_valid = (ma_cv_mem_addr < ma_cv_mem_len) && (ma_cv_state == MA_STATE_MEM_READ);
 
     assign ma_rptr_send = mal_row_pointers_request && ma_rptr_valid;
     assign ma_cv_send = mal_cv_tuples_request && mal_cv_blk_info_request && ma_cv_valid;
@@ -258,17 +323,23 @@ module MainSim;
 
     generate
         for (genvar_i = 0; genvar_i < MBL_N_HBM_CHANNELS; genvar_i = genvar_i + 1) begin
-            localparam MB_STATE_IDLE     = 1'b0;
-            localparam MB_STATE_MEM_READ = 1'b1;
+            localparam MB_STATE_IDLE     = 2'h0;
+            localparam MB_STATE_WAIT     = 2'h1;
+            localparam MB_STATE_MEM_READ = 2'h2;
 
-            reg  [511:0]                filename_rptr, filename_cv;
-            reg  [HBM_DATA_WIDTH-1 : 0] mb_rptr_mem[SPMDATA_MEM_LEN-1 : 0];
-            reg  [HBM_DATA_WIDTH-1 : 0] mb_cv_mem[SPMDATA_MEM_LEN-1 : 0];
+            localparam MB_WCOUNTER_MAX   = 16;
+            localparam MB_WCOUNTER_WIDTH = $clog2(MB_WCOUNTER_MAX + 1);
 
-            wire [HBM_ADDR_WIDTH-1 : 0] mb_mem_addr_rcv;
-            reg  [HBM_DATA_WIDTH-1 : 0] mb_mem_data_snd;
+            reg  [511:0]                   filename_rptr, filename_cv;
+            reg  [HBM_DATA_WIDTH-1 : 0]    mb_rptr_mem[SPMDATA_MEM_LEN-1 : 0];
+            reg  [HBM_DATA_WIDTH-1 : 0]    mb_cv_mem[SPMDATA_MEM_LEN-1 : 0];
 
-            reg                         mb_state;
+            wire [HBM_ADDR_WIDTH-1 : 0]    mb_mem_addr_rcv;
+            reg  [HBM_DATA_WIDTH-1 : 0]    mb_mem_data_snd;
+
+            reg  [1:0]                     mb_state;
+            reg  [MB_WCOUNTER_WIDTH-1 : 0] mb_wait_cycles;
+            reg  [MB_WCOUNTER_WIDTH-1 : 0] mb_wait_counter;
 
             integer fd_mb_rptr;
             integer fd_mb_cv;
@@ -349,6 +420,8 @@ module MainSim;
             always @(posedge clk) begin
                 if (rst) begin
                     mb_state <= MB_STATE_IDLE;
+                    mb_wait_counter <= 0;
+                    mb_wait_cycles <= 0;
                 end else begin
                     case (mb_state)
                         MB_STATE_IDLE: begin
@@ -358,7 +431,17 @@ module MainSim;
                                 mb_mem_data_snd <= mb_rptr_mem[mb_mem_addr_rcv[HBM_ADDR_WIDTH-2 : 0]];
                             end
 
+                            // random number from 1 to MB_WCOUNTER_MAX
+                            mb_wait_cycles <= $urandom_range(MB_WCOUNTER_MAX, 1);
+                            mb_wait_counter <= 0;
+
                             if (mbl_hbm_addr_valid[genvar_i]) begin
+                                mb_state <= MB_STATE_WAIT;
+                            end
+                        end
+                        MB_STATE_WAIT: begin
+                            mb_wait_counter <= mb_wait_counter + 1;
+                            if (mb_wait_counter == mb_wait_cycles - 1) begin
                                 mb_state <= MB_STATE_MEM_READ;
                             end
                         end
