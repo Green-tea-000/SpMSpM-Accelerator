@@ -2,7 +2,7 @@ module KrnlMain
   #(
     ////// HBM controller
     // data width of each HBM channel
-    parameter HBM_DATA_WIDTH         = 512,
+    parameter HBM_DATA_WIDTH            = 512,
     // e.g., Alveo U55C: size of each HBM channel = 512MB (2^29B)
     //                   512-bit = 2^6B data width
     //                   => address width = 29 - 6 = 23
@@ -11,24 +11,24 @@ module KrnlMain
     // addr[HBM_ADDR_WIDTH-1] = 0 => access row pointers
     //                          1 => access column-value tuples
     // addr[HBM_ADDR_WIDTH-2 : 0]: address
-    parameter HBM_ADDR_WIDTH         = 24,
+    parameter HBM_ADDR_WIDTH            = 24,
     ////// matrix data format
-    parameter RPTR_WIDTH             = 32,
-    parameter ROW_WIDTH              = 32,
-    parameter COL_WIDTH              = 32,
-    parameter VAL_WIDTH              = 32,
-    parameter CV_WIDTH               = COL_WIDTH + VAL_WIDTH, // CV: column-value tuple
-    parameter VAL_LSB                = 0,
-    parameter COL_LSB                = VAL_WIDTH,
+    parameter RPTR_WIDTH                = 32,
+    parameter ROW_WIDTH                 = 32,
+    parameter COL_WIDTH                 = 32,
+    parameter VAL_WIDTH                 = 32,
+    parameter CV_WIDTH                  = COL_WIDTH + VAL_WIDTH, // CV: column-value tuple
+    parameter VAL_LSB                   = 0,
+    parameter COL_LSB                   = VAL_WIDTH,
     ////// matrix A loader
     // CV_BLK_INFO_WIDTH must be larger (>) than $clog2(MT_N_WAYS+1)
     //   - [CV_BLK_INFO_WIDTH-1]     => last data block from HBM?
     //   - [CV_BLK_INFO_WIDTH-2 : 0] => number of CV tuples contained in data block from HBM
     //                                  (only used for the last data block)
-    parameter CV_BLK_INFO_WIDTH      = 8,
+    parameter CV_BLK_INFO_WIDTH         = 8,
     ////// matrix B loader
     // number of HBM channels
-    parameter MBL_N_HBM_CHANNELS     = 4,
+    parameter MBL_N_HBM_CHANNELS        = 4,
     // - matrix B
     //   - maximum number of nonzeros (nnz)
     //   - maximum number of nonzeros (nnz) in a row
@@ -40,33 +40,33 @@ module KrnlMain
     //   to support this, two signals are added:
     //     - # of HBM data blocks: to determine whether more requests are required;
     //     - offset: to determine the starting HBM data block of a request
-    parameter NNZ_MAX                = 16000000,
-    parameter ROW_NNZ_MAX            = 20000,
-    parameter ROW_NUM_MAX            = 5000000, // must be <= 2**ROW_WIDTH
-    parameter BURST_WIDTH            = 5, // burst length max = 2**(BURST_WIDTH-1)
-    parameter CV_BLK_SIZE            = HBM_DATA_WIDTH / CV_WIDTH,
-    parameter CV_BLK_IDX_WIDTH       = $clog2(CV_BLK_SIZE),
-    parameter CV_BLK_NUM_MAX         = (ROW_NNZ_MAX+CV_BLK_SIZE-1)/CV_BLK_SIZE + 1,
-    parameter CV_BLK_NUM_WIDTH       = $clog2(CV_BLK_NUM_MAX + 1),
-    parameter CV_BLK_OFFSET_WIDTH    = $clog2(CV_BLK_NUM_MAX),
-    parameter CV_BLK_BASE_WIDTH      = $clog2((NNZ_MAX+CV_BLK_SIZE-1)/CV_BLK_SIZE),
-    parameter RPTR_BLK_SIZE          = HBM_DATA_WIDTH / RPTR_WIDTH,
-    parameter RPTR_BLK_IDX_WIDTH     = $clog2(RPTR_BLK_SIZE),
+    parameter NNZ_MAX                   = 16000000,
+    parameter ROW_NNZ_MAX               = 20000,
+    parameter ROW_NUM_MAX               = 5000000, // must be <= 2**ROW_WIDTH
+    parameter BURST_WIDTH               = 5, // burst length max = 2**(BURST_WIDTH-1)
+    parameter CV_BLK_SIZE               = HBM_DATA_WIDTH / CV_WIDTH,
+    parameter int CV_BLK_IDX_WIDTH      = $clog2(CV_BLK_SIZE),
+    parameter CV_BLK_NUM_MAX            = (ROW_NNZ_MAX+CV_BLK_SIZE-1)/CV_BLK_SIZE + 1,
+    parameter int CV_BLK_NUM_WIDTH      = $clog2(CV_BLK_NUM_MAX + 1),
+    parameter int CV_BLK_OFFSET_WIDTH   = $clog2(CV_BLK_NUM_MAX),
+    parameter int CV_BLK_BASE_WIDTH     = $clog2((NNZ_MAX+CV_BLK_SIZE-1)/CV_BLK_SIZE),
+    parameter RPTR_BLK_SIZE             = HBM_DATA_WIDTH / RPTR_WIDTH,
+    parameter int RPTR_BLK_IDX_WIDTH    = $clog2(RPTR_BLK_SIZE),
     // row pointer cache
-    parameter RPTR_CACHE_ADDR_WIDTH  = $clog2(ROW_NUM_MAX + 1),
-    parameter RPTR_CACHE_INDEX_WIDTH = 8,
-    parameter RPTR_CACHE_TAG_WIDTH   = RPTR_CACHE_ADDR_WIDTH-RPTR_CACHE_INDEX_WIDTH-RPTR_BLK_IDX_WIDTH,
-    parameter RPTR_CACHE_N_WAYS      = 2,
+    parameter int RPTR_CACHE_ADDR_WIDTH = $clog2(ROW_NUM_MAX + 1),
+    parameter RPTR_CACHE_INDEX_WIDTH    = 8,
+    parameter RPTR_CACHE_TAG_WIDTH      = RPTR_CACHE_ADDR_WIDTH-RPTR_CACHE_INDEX_WIDTH-RPTR_BLK_IDX_WIDTH,
+    parameter RPTR_CACHE_N_WAYS         = 2,
     // column-value cache
-    parameter CV_CACHE_ADDR_WIDTH    = $clog2(NNZ_MAX),
-    parameter CV_CACHE_INDEX_WIDTH   = 8,
-    parameter CV_CACHE_TAG_WIDTH     = CV_CACHE_ADDR_WIDTH-CV_CACHE_INDEX_WIDTH-CV_BLK_IDX_WIDTH,
-    parameter CV_CACHE_N_WAYS        = 2,
+    parameter int CV_CACHE_ADDR_WIDTH   = $clog2(NNZ_MAX),
+    parameter CV_CACHE_INDEX_WIDTH      = 8,
+    parameter CV_CACHE_TAG_WIDTH        = CV_CACHE_ADDR_WIDTH-CV_CACHE_INDEX_WIDTH-CV_BLK_IDX_WIDTH,
+    parameter CV_CACHE_N_WAYS           = 2,
     ////// PMCUs
     // lightweight merge tree (LWMT): LWMT_N_WAYS must be a power of 2
-    parameter LWMT_N_WAYS            = 4,
-    parameter LWMT_IFIFO_ADDR_WIDTH  = 3,
-    parameter LWMT_OFIFO_ADDR_WIDTH  = 12,
+    parameter LWMT_N_WAYS               = 4,
+    parameter LWMT_IFIFO_ADDR_WIDTH     = 3,
+    parameter LWMT_OFIFO_ADDR_WIDTH     = 12,
     ////// high-performance merge tree (MT)
     // each merge tree way is equipped with
     // 2 input merge FIFOs of length MT_MERGE_FIFO_LEN
@@ -74,40 +74,40 @@ module KrnlMain
     //   - two merge FIFOs are dequeued    => 2
     //   - only one merge FIFO is dequeued => 1
     //   - otherwise                       => 0
-    parameter MT_DATA_WIDTH          = VAL_WIDTH + COL_WIDTH + ROW_WIDTH + 2,
-    parameter MT_VAL_LSB             = 0,
-    parameter MT_COL_LSB             = VAL_WIDTH,
-    parameter MT_ROW_LSB             = VAL_WIDTH + COL_WIDTH,
-    parameter MT_TAIL_BIT            = VAL_WIDTH + COL_WIDTH + ROW_WIDTH,
-    parameter MT_VALID_BIT           = VAL_WIDTH + COL_WIDTH + ROW_WIDTH + 1,
-    parameter MT_CAS_PIPELINED       = "yes",
-    parameter MT_N_WAYS              = 8,
-    parameter MT_MERGE_FIFO_LEN      = 4,
-    parameter MT_I_CREDIT_WIDTH      = $clog2(MT_N_WAYS + 1),
-    parameter MT_O_CREDIT_WIDTH      = $clog2(2 + 1),
-    parameter MT_CREDIT_COUNTER_MAX  = MT_N_WAYS * MT_MERGE_FIFO_LEN,
+    parameter MT_DATA_WIDTH             = VAL_WIDTH + COL_WIDTH + ROW_WIDTH + 2,
+    parameter MT_VAL_LSB                = 0,
+    parameter MT_COL_LSB                = VAL_WIDTH,
+    parameter MT_ROW_LSB                = VAL_WIDTH + COL_WIDTH,
+    parameter MT_TAIL_BIT               = VAL_WIDTH + COL_WIDTH + ROW_WIDTH,
+    parameter MT_VALID_BIT              = VAL_WIDTH + COL_WIDTH + ROW_WIDTH + 1,
+    parameter MT_CAS_PIPELINED          = "yes",
+    parameter MT_N_WAYS                 = 8,
+    parameter MT_MERGE_FIFO_LEN         = 4,
+    parameter int MT_I_CREDIT_WIDTH     = $clog2(MT_N_WAYS + 1),
+    parameter int MT_O_CREDIT_WIDTH     = $clog2(2 + 1),
+    parameter MT_CREDIT_COUNTER_MAX     = MT_N_WAYS * MT_MERGE_FIFO_LEN,
     ////// AXI stream
-    parameter AXIS_MAL_RPTR_WIDTH    = HBM_DATA_WIDTH,
-    parameter AXIS_MAL_CV_WIDTH      = HBM_DATA_WIDTH,
-    parameter AXIS_MAL_CV_INFO_WIDTH = CV_BLK_INFO_WIDTH,
-    parameter AXIS_MBL_ADDR_WIDTH    = HBM_ADDR_WIDTH,
-    parameter AXIS_MBL_DATA_WIDTH    = HBM_DATA_WIDTH,
-    parameter AXIS_DOUT_WIDTH        = 2**($clog2(MT_DATA_WIDTH)),
+    parameter AXIS_MAL_RPTR_WIDTH       = HBM_DATA_WIDTH,
+    parameter AXIS_MAL_CV_WIDTH         = HBM_DATA_WIDTH,
+    parameter AXIS_MAL_CV_INFO_WIDTH    = CV_BLK_INFO_WIDTH,
+    parameter AXIS_MBL_ADDR_WIDTH       = HBM_ADDR_WIDTH,
+    parameter AXIS_MBL_DATA_WIDTH       = HBM_DATA_WIDTH,
+    parameter int AXIS_DOUT_WIDTH       = 2**($clog2(MT_DATA_WIDTH)),
     ///// AXI lite
-    parameter AXIL_ADDR_WIDTH        = 12,
+    parameter AXIL_ADDR_WIDTH           = 12,
     // only AXIL_DATA_WIDTH=32 is supported
-    parameter AXIL_DATA_WIDTH        = 32,
+    parameter AXIL_DATA_WIDTH           = 32,
     // each write strobe signal corresponds to
     // one byte of the write data bus
     // WSTRB[i] = 1 => WDATA[8*i +: 8] contains
     // valid information to be updated in memory
-    parameter AXIL_WSTRB_WIDTH       = AXIL_DATA_WIDTH / 8,
+    parameter AXIL_WSTRB_WIDTH          = AXIL_DATA_WIDTH / 8,
     // write/read response code
     //   2'b00 (OKAY): normal access success
     //   2'b01 (EXOKAY): exclusive access okay
     //   2'b10 (SLVERR): slave error
     //   2'b11 (DECERR): decode error
-    parameter AXIL_RESP_WIDTH        = 2)
+    parameter AXIL_RESP_WIDTH           = 2)
     (
      // clock, reset (active-low)
      input  wire                                ap_clk,
