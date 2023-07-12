@@ -1,3 +1,11 @@
+.PHONY: sim
+
+all: sim_krnl
+
+run:
+	./${SIM_TARGET}
+
+
 ##### simulation (synopsys vcs)
 
 VHDL_ANALYSIS    = vhdlan -full64 -vhdl08
@@ -12,8 +20,6 @@ VIVADO_IP_DIR    = vivado_ip
 TIMESCALE = -timescale=1ns/1ps
 
 TOP_GLBL = glbl # defined in VIVADO_GLBL
-
-.PHONY: sim_mt all run clean gen_ip_mt pack_kernel_mt build_hw_mt strm_issue.xo strm_dump.xo xclbin_mt build_sw_mt host_krnl_mt_hw host_krnl_mt_hw_emu
 
 
 ### merge tree only
@@ -30,12 +36,18 @@ VIVADO_IP_MT_AXIS_VIP_SLV_PKG = ./$(VIVADO_IP_DIR)/axis_vip_slv/sim/axis_vip_slv
 VIVADO_IP_MT_CLK_WIZ_0_0 = ./$(VIVADO_IP_DIR)/clk_wiz_0/clk_wiz_0.v
 VIVADO_IP_MT_CLK_WIZ_0_1 = ./$(VIVADO_IP_DIR)/clk_wiz_0/clk_wiz_0_clk_wiz.v
 
-VERILOG_SRCS_SIM_MT = sim/krnl_mt_sim.sv sim/merge_tree_sim.v axis_interface.sv cas.v fifo_set.v krnl_mt.sv krnl_mt_axil_slave.sv merge_fifo_set.v merge_network.v merge_node.v merge_tree.v merge_tree_wrapper.sv mux_2to1.v sync_fifo.v
+VERILOG_SRCS_SIM_MT = sim/merge_tree_sim.v cas.v merge_fifo_set.v merge_network.v merge_node.v merge_tree.v mux_2to1.v sync_fifo.v
 
-# TOP_MODULE_SIM_MT = MergeTreeSim
-TOP_MODULE_SIM_MT = KrnlMTSim
+VERILOG_SRCS_SIM_MT_KRNL = sim/krnl_mt_sim.sv axis_interface.sv cas.v fifo_set.v krnl_mt.sv krnl_mt_axil_slave.sv merge_fifo_set.v merge_network.v merge_node.v merge_tree.v merge_tree_wrapper.sv mux_2to1.v sync_fifo.v
+
+TOP_MODULE_SIM_MT = MergeTreeSim
+TOP_MODULE_SIM_MT_KRNL = KrnlMTSim
 
 sim_mt:
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VERILOG_SRCS_SIM_MT)
+	$(ELABORATION) -o $(SIM_TARGET) -top $(TOP_MODULE_SIM_MT)
+
+sim_mt_krnl:
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_GLBL)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_MT_AXIL_CLK_CONVERTER)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_MT_AXIL_VIP_MST) $(VIVADO_IP_MT_AXIL_VIP_MST_PKG)
@@ -44,23 +56,45 @@ sim_mt:
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_MT_AXIS_VIP_MST) $(VIVADO_IP_MT_AXIS_VIP_MST_PKG)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_MT_AXIS_VIP_SLV) $(VIVADO_IP_MT_AXIS_VIP_SLV_PKG)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_MT_CLK_WIZ_0_0) $(VIVADO_IP_MT_CLK_WIZ_0_1)
-	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VERILOG_SRCS_SIM_MT)
-	$(ELABORATION) -o $(SIM_TARGET) -top $(TOP_MODULE_SIM_MT) -top $(TOP_GLBL)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VERILOG_SRCS_SIM_MT_KRNL)
+	$(ELABORATION) -o $(SIM_TARGET) -top $(TOP_MODULE_SIM_MT_KRNL) -top $(TOP_GLBL)
 
 
-### all
+### main
 
-VERILOG_SRCS = sim/main_sim.v accumulator.v cache.v cas.v data_serializer.v fifo_set.v index_val_distributor.v lw_merge_node.v lw_merge_tree.v main.v matrix_a_loader.v matrix_b_loader.v memory.v merge_fifo_set.v merge_network.v merge_node.v merge_tree.v multiplier.v mux_2to1.v pmcu.v pmcu_merge.v pmcu_mul.v pointer_index_converter.v round_robin_arbiter.v sync_fifo.v
+VIVADO_IP_CLK_WIZ_0_0 = ./$(VIVADO_IP_DIR)/clk_wiz_0/clk_wiz_0.v
+VIVADO_IP_CLK_WIZ_0_1 = ./$(VIVADO_IP_DIR)/clk_wiz_0/clk_wiz_0_clk_wiz.v
+VIVADO_IP_AXIS_CDC_SYNC_MAL_RPTR = ./$(VIVADO_IP_DIR)/axis_cdc_sync_mal_rptr/sim/axis_cdc_sync_mal_rptr.v
+VIVADO_IP_AXIS_CDC_SYNC_MAL_CV = ./$(VIVADO_IP_DIR)/axis_cdc_sync_mal_cv/sim/axis_cdc_sync_mal_cv.v
+VIVADO_IP_AXIS_CDC_SYNC_MAL_CV_INFO = ./$(VIVADO_IP_DIR)/axis_cdc_sync_mal_cv_info/sim/axis_cdc_sync_mal_cv_info.v
+VIVADO_IP_AXIS_CDC_SYNC_MBL_ADDR = ./$(VIVADO_IP_DIR)/axis_cdc_sync_mbl_addr/sim/axis_cdc_sync_mbl_addr.v
+VIVADO_IP_AXIS_CDC_SYNC_MBL_DATA = ./$(VIVADO_IP_DIR)/axis_cdc_sync_mbl_data/sim/axis_cdc_sync_mbl_data.v
+VIVADO_IP_AXIS_CDC_SYNC_DOUT = ./$(VIVADO_IP_DIR)/axis_cdc_sync_dout/sim/axis_cdc_sync_dout.v
+VIVADO_IP_AXIL_CDC_SYNC = ./$(VIVADO_IP_DIR)/axil_cdc_sync/sim/axil_cdc_sync.v
 
-TOP_MODULE = MainSim
+VERILOG_SRCS_SIM = sim/main_sim.v accumulator.v cache.v cas.v data_serializer.v index_val_distributor.v lw_merge_node.v lw_merge_tree.v main.v matrix_a_loader.v matrix_b_loader.v memory.v merge_fifo_set.v merge_network.v merge_node.v merge_tree.v multiplier.v mux_2to1.v pmcu.v pmcu_merge.v pmcu_mul.v pointer_index_converter.v round_robin_arbiter.v sync_fifo.v
 
-all:
-	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VERILOG_SRCS)
-	$(ELABORATION) -o $(SIM_TARGET) -top $(TOP_MODULE)
+VERILOG_SRCS_SIM_KRNL = sim/krnl_main_sim.sv accumulator.v axis_interface.sv cache.v cas.v data_serializer.v index_val_distributor.v krnl_main.sv krnl_main_axil_slave.sv lw_merge_node.v lw_merge_tree.v main.v main_wrapper.sv matrix_a_loader.v matrix_b_loader.v memory.v merge_fifo_set.v merge_network.v merge_node.v merge_tree.v multiplier.v mux_2to1.v pmcu.v pmcu_merge.v pmcu_mul.v pointer_index_converter.v round_robin_arbiter.v sync_fifo.v
 
-run:
-	./${SIM_TARGET}
+TOP_MODULE_SIM = MainSim
+TOP_MODULE_SIM_KRNL = KrnlMainSim
 
+sim:
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VERILOG_SRCS_SIM)
+	$(ELABORATION) -o $(SIM_TARGET) -top $(TOP_MODULE_SIM)
+
+sim_krnl:
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_GLBL)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_CLK_WIZ_0_0) $(VIVADO_IP_CLK_WIZ_0_1)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIS_CDC_SYNC_MAL_RPTR)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIS_CDC_SYNC_MAL_CV)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIS_CDC_SYNC_MAL_CV_INFO)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIS_CDC_SYNC_MBL_ADDR)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIS_CDC_SYNC_MBL_DATA)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIS_CDC_SYNC_DOUT)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_AXIL_CDC_SYNC)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VERILOG_SRCS_SIM_KRNL)
+	$(ELABORATION) -o $(SIM_TARGET) -top $(TOP_MODULE_SIM_KRNL) -top $(TOP_GLBL)
 
 
 ##### FPGA implementation
@@ -107,8 +141,13 @@ strm_dump.xo: ./io_interface/strm_dump.cpp
 xclbin_mt: gen_ip_mt pack_kernel_mt build_hw_mt
 
 
-### all
+### main
 
+gen_ip:
+	rm -rf $(IP_DIR); mkdir $(IP_DIR); $(VIVADO_BIN) -log ./$(IP_DIR)/vivado.log -journal ./$(IP_DIR)/vivado.jou -mode batch -source ./gen_ip.tcl -tclargs $(PART)
+
+pack_kernel:
+	rm -rf $(KRNL_DIR); mkdir $(KRNL_DIR); cd $(KRNL_DIR); $(VIVADO_BIN) -log ./vivado.log -journal ./vivado.jou -mode batch -source ../pack_kernel.tcl -tclargs $(PART)
 
 
 ##### host program
@@ -132,7 +171,7 @@ $(EXECUTABLE_MT)_$(TARGET): $(HOST_SRCS_MT)
 	$(CXX) -o $(EXECUTABLE_MT) $^ $(CXXFLAGS) $(LDFLAGS)
 
 
-### all
+### main
 
 
 
