@@ -1,0 +1,2 @@
+config_interface -s_axilite_auto_restart_counter 1
+config_interface -s_axilite_sw_reset

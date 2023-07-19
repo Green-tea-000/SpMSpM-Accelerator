@@ -92,7 +92,7 @@ module KrnlMain
     parameter AXIS_MAL_CV_INFO_WIDTH    = CV_BLK_INFO_WIDTH,
     parameter AXIS_MBL_ADDR_WIDTH       = HBM_ADDR_WIDTH,
     parameter AXIS_MBL_DATA_WIDTH       = HBM_DATA_WIDTH,
-    parameter int AXIS_DOUT_WIDTH       = 2**($clog2(MT_DATA_WIDTH)),
+    parameter int AXIS_DOUT_WIDTH       = HBM_DATA_WIDTH,//2**($clog2(MT_DATA_WIDTH)),
     ///// AXI lite
     parameter AXIL_ADDR_WIDTH           = 12,
     // only AXIL_DATA_WIDTH=32 is supported

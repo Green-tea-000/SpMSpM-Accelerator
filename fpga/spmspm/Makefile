@@ -149,6 +149,23 @@ gen_ip:
 pack_kernel:
 	rm -rf $(KRNL_DIR); mkdir $(KRNL_DIR); cd $(KRNL_DIR); $(VIVADO_BIN) -log ./vivado.log -journal ./vivado.jou -mode batch -source ../pack_kernel.tcl -tclargs $(PART)
 
+build_hw: matrix_a_rptr.xo matrix_a_cv.xo matrix_b.xo matrix_c.xo
+	v++ $(XOCCLFLAGS) $(XOCCFLAGS) --config krnl_main.cfg -o krnl_main_$(TARGET).xclbin krnl_main.xo matrix_a_rptr.xo matrix_a_cv.xo matrix_b.xo matrix_c.xo
+
+matrix_a_rptr.xo: ./io_interface/matrix_a_rptr.cpp
+	v++ $(XOCCFLAGS) --kernel matrix_a_rptr -c -o $@ $<
+
+matrix_a_cv.xo: ./io_interface/matrix_a_cv.cpp
+	v++ $(XOCCFLAGS) --kernel matrix_a_cv -c -o $@ $<
+
+matrix_b.xo: ./io_interface/matrix_b.cpp
+	v++ $(XOCCFLAGS) --hls.pre_tcl ./io_interface/matrix_b.tcl --kernel matrix_b -c -o $@ $<
+
+matrix_c.xo: ./io_interface/matrix_c.cpp
+	v++ $(XOCCFLAGS) --kernel matrix_c -c -o $@ $<
+
+xclbin: gen_ip pack_kernel build_hw
+
 
 ##### host program
 
@@ -161,9 +178,9 @@ LDFLAGS += -lxrt_coreutil
 
 ### merge tree only
 
-EXECUTABLE_MT:= host_krnl_mt
+EXECUTABLE_MT := host_krnl_mt
 
-HOST_SRCS_MT := ./host/host_krnl_mt.cpp
+HOST_SRCS_MT  := ./host/host_krnl_mt.cpp
 
 build_sw_mt: $(EXECUTABLE_MT)_$(TARGET)
 
@@ -173,6 +190,14 @@ $(EXECUTABLE_MT)_$(TARGET): $(HOST_SRCS_MT)
 
 ### main
 
+EXECUTABLE  := host_krnl_main
+
+HOST_SRCS   := ./host/host_krnl_main.cpp ./host/util.cpp
+
+build_sw: $(EXECUTABLE)_$(TARGET)
+
+$(EXECUTABLE)_$(TARGET):
+	$(CXX) -o $(EXECUTABLE) $(HOST_SRCS) $(CXXFLAGS) $(LDFLAGS)
 
 
 ###### clean up

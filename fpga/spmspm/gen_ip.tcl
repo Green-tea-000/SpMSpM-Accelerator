@@ -18,7 +18,7 @@ set_property -dict [list \
                         CONFIG.USE_PHASE_ALIGNMENT {false} \
                         CONFIG.PRIM_SOURCE {No_buffer} \
                         CONFIG.PRIM_IN_FREQ {300.000} \
-                        CONFIG.CLKOUT1_REQUESTED_OUT_FREQ {300.000} \
+                        CONFIG.CLKOUT1_REQUESTED_OUT_FREQ {200.000} \
                         CONFIG.USE_RESET {false} \
                         CONFIG.CLKOUT1_DRIVES {Buffer} \
                         CONFIG.RESET_PORT {resetn}] \
@@ -122,7 +122,7 @@ create_ip -name axis_clock_converter \
     -dir ./${IP_DIR}
 
 set_property -dict [list \
-                        CONFIG.TDATA_NUM_BYTES {16} \
+                        CONFIG.TDATA_NUM_BYTES {64} \
                         CONFIG.IS_ACLK_ASYNC {1} \
                         CONFIG.SYNCHRONIZATION_STAGES {3}] \
     [get_ips axis_cdc_sync_dout]
