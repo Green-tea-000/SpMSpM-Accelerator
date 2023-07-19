@@ -109,13 +109,9 @@ module Main
      input  wire [MBL_N_HBM_CHANNELS*HBM_DATA_WIDTH-1 : 0] i_mbl_hbm_data,
      input  wire [MBL_N_HBM_CHANNELS-1 : 0]                i_mbl_hbm_data_valid,
      output wire [MBL_N_HBM_CHANNELS-1 : 0]                o_mbl_hbm_data_request,
-     ////// interface to merge tree
-     output wire [MT_N_WAYS*ROW_WIDTH-1 : 0]               o_mt_row,
-     output wire [MT_N_WAYS*COL_WIDTH-1 : 0]               o_mt_col,
-     output wire [MT_N_WAYS*VAL_WIDTH-1 : 0]               o_mt_val,
-     output wire [MT_N_WAYS-1 : 0]                         o_mt_valid,
-     output wire [MT_N_WAYS-1 : 0]                         o_mt_tail,
-     input  wire [MT_N_WAYS*MT_O_CREDIT_WIDTH-1 : 0]       i_mt_credit);
+     ////// interface to post processing unit
+     output wire [MT_N_WAYS*MT_DATA_WIDTH-1 : 0]           o_mt_dout,
+     input  wire [MT_I_CREDIT_WIDTH-1 : 0]                 i_mt_credit_in);
 
 
     localparam MT_WAY_WIDTH = $clog2(MT_N_WAYS);
@@ -222,6 +218,11 @@ module Main
     wire [MT_N_WAYS-1 : 0] rra_pmcu2mbl_request[MBL_N_HBM_CHANNELS-1 : 0];
     wire [MT_N_WAYS-1 : 0] rra_pmcu2mbl_grant[MBL_N_HBM_CHANNELS-1 : 0];
 
+    wire [MT_N_WAYS*MT_DATA_WIDTH-1 : 0]     mt_din;
+    wire [MT_I_CREDIT_WIDTH-1 : 0]           mt_credit_in;
+    wire [MT_N_WAYS*MT_DATA_WIDTH-1 : 0]     mt_dout;
+    wire [MT_N_WAYS*MT_O_CREDIT_WIDTH-1 : 0] mt_credit_out;
+
     genvar genvar_i;
     genvar genvar_j;
 
@@ -238,15 +239,7 @@ module Main
         end
     endgenerate
 
-    generate
-        for (genvar_i = 0; genvar_i < MT_N_WAYS; genvar_i = genvar_i + 1) begin
-            assign o_mt_row[genvar_i*ROW_WIDTH +: ROW_WIDTH] = pmcu_mt_row[genvar_i];
-            assign o_mt_col[genvar_i*COL_WIDTH +: COL_WIDTH] = pmcu_mt_col[genvar_i];
-            assign o_mt_val[genvar_i*VAL_WIDTH +: VAL_WIDTH] = pmcu_mt_val[genvar_i];
-            assign o_mt_valid[genvar_i] = pmcu_mt_valid[genvar_i];
-            assign o_mt_tail[genvar_i] = pmcu_mt_tail[genvar_i];
-        end
-    endgenerate
+    assign o_mt_dout = mt_dout;
 
 
     ////// matrix A loader
@@ -640,7 +633,7 @@ module Main
         // pmcu_mbl_cv_blk_sidx, pmcu_mbl_cv_blk_eidx, pmcu_mbl_cv_blk_info_valid,
         // pmcu_mbl_data, pmcu_mbl_data_valid have been set above
 
-        assign pmcu_mt_credit[genvar_i] = i_mt_credit[genvar_i*MT_O_CREDIT_WIDTH +: MT_O_CREDIT_WIDTH];
+        assign pmcu_mt_credit[genvar_i] = mt_credit_out[genvar_i*MT_O_CREDIT_WIDTH +: MT_O_CREDIT_WIDTH];
 
         PMCU #(
                .PMCU_ID(genvar_i),
@@ -703,5 +696,44 @@ module Main
                     .o_mt_tail(pmcu_mt_tail[genvar_i]),
                     .i_mt_credit(pmcu_mt_credit[genvar_i]));
     end
+
+
+    ////// merge tree
+
+    generate
+        for (genvar_i = 0; genvar_i < MT_N_WAYS; genvar_i = genvar_i + 1) begin
+            assign mt_din[genvar_i*MT_DATA_WIDTH+MT_ROW_LSB +: ROW_WIDTH] = pmcu_mt_row[genvar_i];
+            assign mt_din[genvar_i*MT_DATA_WIDTH+MT_COL_LSB +: COL_WIDTH] = pmcu_mt_col[genvar_i];
+            assign mt_din[genvar_i*MT_DATA_WIDTH+MT_VAL_LSB +: VAL_WIDTH] = pmcu_mt_val[genvar_i];
+            assign mt_din[genvar_i*MT_DATA_WIDTH+MT_TAIL_BIT] = pmcu_mt_tail[genvar_i];
+            assign mt_din[genvar_i*MT_DATA_WIDTH+MT_VALID_BIT] = pmcu_mt_valid[genvar_i];
+        end
+    endgenerate
+
+    assign mt_credit_in = i_mt_credit_in;
+
+    MergeTree #(
+                .ROW_WIDTH(ROW_WIDTH),
+                .COL_WIDTH(COL_WIDTH),
+                .VAL_WIDTH(VAL_WIDTH),
+                .DATA_WIDTH(MT_DATA_WIDTH),
+                .VAL_LSB(MT_VAL_LSB),
+                .COL_LSB(MT_COL_LSB),
+                .ROW_LSB(MT_ROW_LSB),
+                .TAIL_BIT(MT_TAIL_BIT),
+                .VALID_BIT(MT_VALID_BIT),
+                .CAS_PIPELINED(MT_CAS_PIPELINED),
+                .N_WAYS(MT_N_WAYS),
+                .MERGE_FIFO_LEN(MT_MERGE_FIFO_LEN),
+                .I_CREDIT_WIDTH(MT_I_CREDIT_WIDTH),
+                .O_CREDIT_WIDTH(MT_O_CREDIT_WIDTH),
+                .CREDIT_COUNTER_MAX(MT_CREDIT_COUNTER_MAX))
+    mt (
+        .clk(clk),
+        .i_rst(i_rst),
+        .i_in(mt_din),
+        .i_credit(mt_credit_in),
+        .o_out(mt_dout),
+        .o_credit(mt_credit_out));
 
 endmodule

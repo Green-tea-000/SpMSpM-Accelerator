@@ -1,6 +1,6 @@
 .PHONY: sim
 
-all: sim_krnl
+all: sim
 
 run:
 	./${SIM_TARGET}

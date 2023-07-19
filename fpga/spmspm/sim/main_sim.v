@@ -128,12 +128,9 @@ module MainSim;
     wire [MBL_N_HBM_CHANNELS-1 : 0]                mbl_hbm_data_valid;
     wire [MBL_N_HBM_CHANNELS-1 : 0]                mbl_hbm_data_request;
 
-    wire [MT_N_WAYS*ROW_WIDTH-1 : 0]               mt_row;
-    wire [MT_N_WAYS*COL_WIDTH-1 : 0]               mt_col;
-    wire [MT_N_WAYS*VAL_WIDTH-1 : 0]               mt_val;
-    wire [MT_N_WAYS-1 : 0]                         mt_valid;
-    wire [MT_N_WAYS-1 : 0]                         mt_tail;
-    wire [MT_N_WAYS*MT_O_CREDIT_WIDTH-1 : 0]       mt_credit;
+
+    wire [MT_N_WAYS*MT_DATA_WIDTH-1 : 0]           mt_dout;
+    reg  [MT_I_CREDIT_WIDTH-1 : 0]                 mt_credit_in;
 
     reg  [SPMDATA_MEM_ADDR_WIDTH-1 : 0]            ma_rptr_mem_addr;
     reg  [SPMDATA_MEM_ADDR_WIDTH-1 : 0]            ma_cv_mem_addr;
@@ -145,12 +142,10 @@ module MainSim;
     wire                                           ma_cv_last;
     wire [CV_BLK_INFO_WIDTH-2 : 0]                 ma_cv_blk_size;
 
-    reg  [MT_N_WAYS-1 : 0]                         tail_bit;
-    wire                                           sim_done;
 
     integer fd_ma_rptr;
     integer fd_ma_cv;
-    integer fd_partial[MT_N_WAYS-1 : 0];
+    integer fd_mt_dout;
     integer ma_rptr, ma_rptr_counter;
     integer ma_col, ma_val, ma_cv_counter;
     integer ma_rptr_mem_len;
@@ -468,22 +463,6 @@ module MainSim;
 
     // mbl_hbm_addr_request, mbl_hbm_data, mbl_hbm_data_valid have been set above
 
-    generate
-        for (genvar_i = 0; genvar_i < MT_N_WAYS; genvar_i = genvar_i + 1) begin
-            reg  [MT_O_CREDIT_WIDTH-1 : 0] credit;
-
-            assign mt_credit[genvar_i*MT_O_CREDIT_WIDTH +: MT_O_CREDIT_WIDTH] = credit;
-
-            always @(posedge clk) begin
-                if (rst) begin
-                    credit <= 0;
-                end else begin
-                    credit <= (mt_valid[genvar_i])? 1 : 0;
-                end
-            end
-        end
-    endgenerate
-
     Main #(
            .HBM_DATA_WIDTH(HBM_DATA_WIDTH),
            .HBM_ADDR_WIDTH(HBM_ADDR_WIDTH),
@@ -549,77 +528,55 @@ module MainSim;
                .i_mbl_hbm_data(mbl_hbm_data),
                .i_mbl_hbm_data_valid(mbl_hbm_data_valid),
                .o_mbl_hbm_data_request(mbl_hbm_data_request),
-               .o_mt_row(mt_row),
-               .o_mt_col(mt_col),
-               .o_mt_val(mt_val),
-               .o_mt_valid(mt_valid),
-               .o_mt_tail(mt_tail),
-               .i_mt_credit(mt_credit));
+               .o_mt_dout(mt_dout),
+               .i_mt_credit_in(mt_credit_in));
 
-
-    assign sim_done = &tail_bit;
 
     always @(posedge clk) begin
-        if (sim_done) begin
-            $display("simulation finished");
-            for (i = 0; i < MT_N_WAYS; i = i + 1) begin
-                $fclose(fd_partial[i]);
+        if (rst) begin
+            mt_credit_in <= 0;
+        end else begin
+            if (mt_dout[MT_VALID_BIT]) begin
+                mt_credit_in <= MT_N_WAYS;
+            end else begin
+                mt_credit_in <= 0;
             end
-            $finish;
         end
     end
 
-    generate
-        for (genvar_i = 0; genvar_i < MT_N_WAYS; genvar_i = genvar_i + 1) begin
-            reg  [511:0] filename_partial;
-            reg  [63:0]  counter;
 
-            initial begin
-                $sformat(filename_partial, "hw_partial%0d_coo.csv", genvar_i);
-                fd_partial[genvar_i] = $fopen(filename_partial, "w");
-            end
+    initial begin
+        fd_mt_dout = $fopen("mt_dout.csv", "w");
+    end
 
-            always @(posedge clk) begin
-                if (rst) begin
-                    tail_bit[genvar_i] <= 0;
-                    counter <= 0;
-                end else begin
-                    if (mt_valid[genvar_i] && mt_tail[genvar_i]) begin
-                        tail_bit[genvar_i] <= 1;
-                    end
-
-                    if (mt_valid[genvar_i]) begin
-                        if (!mt_tail[genvar_i]) begin
-                            counter <= counter + 1;
-                            if ((counter + 1) % 1000 == 0) begin
-                                $display("[mt way %0d] number of output records (excl tails) = %0d",
-                                         genvar_i, counter + 1);
-                            end
-                        end else if (!tail_bit[genvar_i]) begin
-                            $display("[mt way %0d] number of output records (excl tails) = %0d [done]",
-                                     genvar_i, counter);
-                        end
-                    end
+    reg  [63:0] bundle_counter;
+    always @(posedge clk) begin
+        if (rst) begin
+            bundle_counter <= 0;
+        end else begin
+            if (mt_dout[MT_VALID_BIT]) begin
+                bundle_counter <= bundle_counter + 1;
+                if (!mt_dout[(MT_N_WAYS-1)*MT_DATA_WIDTH+MT_TAIL_BIT] &&
+                    (bundle_counter + 1) % 100 == 0) begin
+                    $display("number of records output from merge tree (excl tails) = %0d",
+                             ((bundle_counter + 1) * MT_N_WAYS));
                 end
-            end
 
-            always @(posedge clk) begin
-                if (mt_valid[genvar_i]) begin
-                    if (genvar_i == 1) begin
-                        // $display("PMCU %0d: row = %0d, column = %0d, value = %0d", genvar_i,
-                        //          mt_row[genvar_i*ROW_WIDTH +: ROW_WIDTH],
-                        //          mt_col[genvar_i*COL_WIDTH +: COL_WIDTH],
-                        //          mt_val[genvar_i*VAL_WIDTH +: VAL_WIDTH]);
-                    end
-                    if (!mt_tail[genvar_i]) begin
-                        $fdisplay(fd_partial[genvar_i], "%0d,%0d,%0d",
-                                  mt_row[genvar_i*ROW_WIDTH +: ROW_WIDTH],
-                                  mt_col[genvar_i*COL_WIDTH +: COL_WIDTH],
-                                  mt_val[genvar_i*VAL_WIDTH +: VAL_WIDTH]);
+                for (i = 0; i < MT_N_WAYS; i = i + 1) begin
+                    if (!mt_dout[i*MT_DATA_WIDTH+MT_TAIL_BIT]) begin
+                        $fdisplay(fd_mt_dout, "%0d,%0d,%0d",
+                                  mt_dout[i*MT_DATA_WIDTH+MT_ROW_LSB +: ROW_WIDTH],
+                                  mt_dout[i*MT_DATA_WIDTH+MT_COL_LSB +: COL_WIDTH],
+                                  mt_dout[i*MT_DATA_WIDTH+MT_VAL_LSB +: VAL_WIDTH]);
+                    end else begin
+                        $display("number of records output from merge tree (excl tails) = %0d [done]",
+                                 (bundle_counter * MT_N_WAYS + i));
+                        $fclose(fd_mt_dout);
+                        $finish;
                     end
                 end
             end
         end
-    endgenerate
+    end
 
 endmodule
