@@ -152,8 +152,7 @@ module PMCUMerge #(
     assign o_idx_val_valid = !ofifo2_empty && !ofifo_dout_feedback &&
                              !ofifo_dout_fbit && (credit_counter_mt_ififo > 0);
 
-    assign o_next = !ofifo2_empty && !ofifo_dout_feedback &&
-                    ofifo_dout_fbit && (credit_counter_mt_ififo > 0);
+    assign o_next = !ofifo2_empty && !ofifo_dout_feedback && ofifo_dout_fbit;
 
     assign o_tail = ofifo_dout_tail;
 
