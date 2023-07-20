@@ -140,6 +140,7 @@ module PMCUMerge #(
     wire [VAL_WIDTH-1 : 0]             mux_val_out;
 
     reg  [MT_IFIFO_CREDIT_COUNTER_WIDTH-1 : 0] credit_counter_mt_ififo;
+    wire                                       credit_counter_mt_ififo_available;
     reg  [OFIFO2_CREDIT_COUNTER_WIDTH-1 : 0]   credit_counter_ofifo2;
 
     genvar genvar_i;
@@ -150,7 +151,7 @@ module PMCUMerge #(
     assign o_idx = ofifo_dout_idx;
     assign o_val = ofifo_dout_val;
     assign o_idx_val_valid = !ofifo2_empty && !ofifo_dout_feedback &&
-                             !ofifo_dout_fbit && (credit_counter_mt_ififo > 0);
+                             !ofifo_dout_fbit && credit_counter_mt_ififo_available;
 
     assign o_next = !ofifo2_empty && !ofifo_dout_feedback && ofifo_dout_fbit;
 
@@ -400,6 +401,8 @@ module PMCUMerge #(
 
     ////// output fifos
 
+    assign credit_counter_mt_ififo_available = (credit_counter_mt_ififo >= 2);
+
     always @(posedge clk) begin
         if (i_rst) begin
             credit_counter_mt_ififo <= MT_IFIFO_CREDIT_COUNTER_MAX;
@@ -407,7 +410,7 @@ module PMCUMerge #(
         end else begin
             // credit_counter_mt_ififo
             if (!ofifo2_empty && !ofifo_dout_feedback &&
-                !ofifo_dout_fbit && (credit_counter_mt_ififo > 0)) begin
+                !ofifo_dout_fbit && credit_counter_mt_ififo_available) begin
                 credit_counter_mt_ififo <= credit_counter_mt_ififo + i_credit - 1;
             end else begin
                 credit_counter_mt_ififo <= credit_counter_mt_ififo + i_credit;
@@ -449,7 +452,7 @@ module PMCUMerge #(
     assign ofifo2_wen = ofifo1_dout_valid;
     assign ofifo2_din = ofifo1_dout;
     assign ofifo2_ren = !ofifo2_empty &&
-                        ((!ofifo_dout_feedback && ((credit_counter_mt_ififo > 0) || ofifo_dout_fbit)) ||
+                        ((!ofifo_dout_feedback && (credit_counter_mt_ififo_available || ofifo_dout_fbit)) ||
                          (ofifo_dout_feedback && lwmt_ififo_ready[LWMT_N_WAYS-1] &&
                           !ctrl_fifo_empty && ctrl_feedback_prev));
 
