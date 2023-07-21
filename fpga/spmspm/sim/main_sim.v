@@ -110,6 +110,42 @@ module MainSim;
     localparam MT_I_CREDIT_WIDTH      = $clog2(MT_N_WAYS + 1);
     localparam MT_O_CREDIT_WIDTH      = $clog2(2 + 1);
     localparam MT_CREDIT_COUNTER_MAX  = MT_N_WAYS * MT_MERGE_FIFO_LEN;
+    ////// post-processing unit
+    localparam POSTP_VALUE_WIDTH               = VAL_WIDTH;
+    localparam POSTP_ROW_WIDTH                 = ROW_WIDTH;
+    localparam POSTP_COL_WIDTH                 = COL_WIDTH;
+    localparam POSTP_ISTAIL_WIDTH              = 1;
+    localparam POSTP_ISVALID_WIDTH             = 1;
+    localparam POSTP_STDATA_WIDTH              = MT_DATA_WIDTH;
+    //
+    localparam POSTP_MERGE_WAYS                = MT_N_WAYS;
+    localparam POSTP_FINAL_ELEM_WIDTH          = RPTR_WIDTH;
+    localparam POSTP_VALID_DATA_CNT_WIDTH      = $clog2(MT_N_WAYS + 1);
+    //
+    localparam POSTP_AL_FIFO_DEPTH             = 128;
+    localparam POSTP_AL_FIFO_CREDIT_WIDTH      = $clog2(MT_N_WAYS * POSTP_AL_FIFO_DEPTH + 1);
+    localparam POSTP_AL_N_LAYERS               = 2;
+    //
+    localparam POSTP_COO_FIFO_DEPTH            = MT_MERGE_FIFO_LEN * 1;
+    localparam POSTP_COO_DATA_WIDTH            = MT_DATA_WIDTH;
+    localparam POSTP_COO_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_COO_FIFO_DEPTH + 1);
+    //
+    localparam POSTP_PIPE_LINE_STAGES          = 4;
+    localparam POSTP_PIPE_LINE_STAGES2         = 4;
+    localparam POSTP_CAF_FIFO_DEPTH            = 32;
+    localparam POSTP_CAF_CREDIT_WIDTH          = $clog2(MT_N_WAYS * POSTP_CAF_FIFO_DEPTH + 1);
+    //
+    localparam POSTP_VALUE_INDEX_FIFO_DEPTH    = 8;
+    localparam POSTP_OMI_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_VALUE_INDEX_FIFO_DEPTH + 1);
+    //
+    localparam POSTP_POINTER_FIFO_DEPTH        = 8;
+    localparam POSTP_OMP_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_POINTER_FIFO_DEPTH + 1);
+    //
+    localparam POSTP_DRLI_DEPTH                = 8;
+    localparam POSTP_DRL_IN_FIFO_CREDIT_WIDTH  = $clog2(POSTP_DRLI_DEPTH + 1);
+    localparam POSTP_DRLO_DEPTH                = 8;
+    localparam POSTP_DRL_OUT_FIFO_CREDIT_WIDTH = $clog2(MT_N_WAYS * POSTP_DRLO_DEPTH + 1);
+
 
     wire [HBM_DATA_WIDTH-1 : 0]                    mal_row_pointers;
     wire                                           mal_row_pointers_valid;
@@ -128,9 +164,13 @@ module MainSim;
     wire [MBL_N_HBM_CHANNELS-1 : 0]                mbl_hbm_data_valid;
     wire [MBL_N_HBM_CHANNELS-1 : 0]                mbl_hbm_data_request;
 
+    wire [MT_N_WAYS*RPTR_WIDTH-1 : 0]              mc_rptr_tdata;
+    wire                                           mc_rptr_tvalid;
+    wire                                           mc_rptr_tready;
 
-    wire [MT_N_WAYS*MT_DATA_WIDTH-1 : 0]           mt_dout;
-    reg  [MT_I_CREDIT_WIDTH-1 : 0]                 mt_credit_in;
+    wire [MT_N_WAYS*CV_WIDTH-1 : 0]                mc_cv_tdata;
+    wire                                           mc_cv_tvalid;
+    wire                                           mc_cv_tready;
 
     reg  [SPMDATA_MEM_ADDR_WIDTH-1 : 0]            ma_rptr_mem_addr;
     reg  [SPMDATA_MEM_ADDR_WIDTH-1 : 0]            ma_cv_mem_addr;
@@ -142,22 +182,23 @@ module MainSim;
     wire                                           ma_cv_last;
     wire [CV_BLK_INFO_WIDTH-2 : 0]                 ma_cv_blk_size;
 
-
-    integer fd_ma_rptr;
-    integer fd_ma_cv;
-    integer fd_mt_dout;
-    integer ma_rptr, ma_rptr_counter;
-    integer ma_col, ma_val, ma_cv_counter;
-    integer ma_rptr_mem_len;
-    integer ma_cv_mem_len, ma_cv_mem_last_blk_size;
-    integer ma_mem_addr, ma_mem_offset;
-    integer ma_i, ma_j;
     integer i;
 
     genvar genvar_i;
 
 
     ////// matrix A
+
+    integer fd_ma_rptr;
+    integer fd_ma_cv;
+    integer ma_rptr, ma_rptr_counter;
+    integer ma_col, ma_cv_counter;
+    // integer ma_val; // integer value
+    shortreal ma_val; // floating point (32-bit single precision) value
+    integer ma_rptr_mem_len;
+    integer ma_cv_mem_len, ma_cv_mem_last_blk_size;
+    integer ma_mem_addr, ma_mem_offset;
+    integer ma_i, ma_j;
 
     localparam MA_STATE_IDLE     = 2'h0;
     localparam MA_STATE_WAIT     = 2'h1;
@@ -216,7 +257,10 @@ module MainSim;
         end
 
         while (!$feof(fd_ma_cv)) begin
-            if ($fscanf(fd_ma_cv, "%d,%d", ma_col, ma_val) == 2) begin
+            // // integer value
+            // if ($fscanf(fd_ma_cv, "%d,%d", ma_col, ma_val) == 2) begin
+            // floating point (32-bit single precision) value
+            if ($fscanf(fd_ma_cv, "%d,%e", ma_col, ma_val) == 2) begin
                 ma_mem_addr = ma_cv_counter / CV_BLK_SIZE;
                 ma_mem_offset = ma_cv_counter % CV_BLK_SIZE;
 
@@ -226,7 +270,10 @@ module MainSim;
                 end
 
                 ma_cv_mem[ma_mem_addr][ma_mem_offset*CV_WIDTH+COL_LSB +: COL_WIDTH] = ma_col;
-                ma_cv_mem[ma_mem_addr][ma_mem_offset*CV_WIDTH+VAL_LSB +: VAL_WIDTH] = ma_val;
+                // // integer value
+                // ma_cv_mem[ma_mem_addr][ma_mem_offset*CV_WIDTH+VAL_LSB +: VAL_WIDTH] = ma_val;
+                // floating point (32-bit single precision) value
+                ma_cv_mem[ma_mem_addr][ma_mem_offset*CV_WIDTH+VAL_LSB +: VAL_WIDTH] = $shortrealtobits(ma_val);
 
                 ma_cv_counter = ma_cv_counter + 1;
             end
@@ -339,7 +386,9 @@ module MainSim;
             integer fd_mb_rptr;
             integer fd_mb_cv;
             integer mb_rptr, mb_rptr_counter;
-            integer mb_col, mb_val, mb_cv_counter;
+            integer mb_col, mb_cv_counter;
+            // integer mb_val; // integer value
+            shortreal mb_val; // floating point (32-bit single precision) value
             integer mb_rptr_mem_len;
             integer mb_cv_mem_len;
             integer mb_mem_addr, mb_mem_offset;
@@ -384,7 +433,10 @@ module MainSim;
                 mb_rptr_mem_len = (mb_rptr_counter + RPTR_BLK_SIZE - 1) / RPTR_BLK_SIZE;
 
                 while (!$feof(fd_mb_cv)) begin
-                    if ($fscanf(fd_mb_cv, "%d,%d", mb_col, mb_val) == 2) begin
+                    // // integer value
+                    // if ($fscanf(fd_mb_cv, "%d,%d", mb_col, mb_val) == 2) begin
+                    // floating point (32-bit single precision) value
+                    if ($fscanf(fd_mb_cv, "%d,%e", mb_col, mb_val) == 2) begin
                         mb_mem_addr = mb_cv_counter / CV_BLK_SIZE;
                         mb_mem_offset = mb_cv_counter % CV_BLK_SIZE;
 
@@ -394,7 +446,10 @@ module MainSim;
                         end
 
                         mb_cv_mem[mb_mem_addr][mb_mem_offset*CV_WIDTH+COL_LSB +: COL_WIDTH] = mb_col;
-                        mb_cv_mem[mb_mem_addr][mb_mem_offset*CV_WIDTH+VAL_LSB +: VAL_WIDTH] = mb_val;
+                        // // integer value
+                        // mb_cv_mem[mb_mem_addr][mb_mem_offset*CV_WIDTH+VAL_LSB +: VAL_WIDTH] = mb_val;
+                        // floating point (32-bit single precision) value
+                        mb_cv_mem[mb_mem_addr][mb_mem_offset*CV_WIDTH+VAL_LSB +: VAL_WIDTH] = $shortrealtobits(mb_val);
 
                         mb_cv_counter = mb_cv_counter + 1;
                     end
@@ -463,6 +518,9 @@ module MainSim;
 
     // mbl_hbm_addr_request, mbl_hbm_data, mbl_hbm_data_valid have been set above
 
+    assign mc_rptr_tready = 1;
+    assign mc_cv_tready = 1;
+
     Main #(
            .HBM_DATA_WIDTH(HBM_DATA_WIDTH),
            .HBM_ADDR_WIDTH(HBM_ADDR_WIDTH),
@@ -509,7 +567,34 @@ module MainSim;
            .MT_MERGE_FIFO_LEN(MT_MERGE_FIFO_LEN),
            .MT_I_CREDIT_WIDTH(MT_I_CREDIT_WIDTH),
            .MT_O_CREDIT_WIDTH(MT_O_CREDIT_WIDTH),
-           .MT_CREDIT_COUNTER_MAX(MT_CREDIT_COUNTER_MAX))
+           .MT_CREDIT_COUNTER_MAX(MT_CREDIT_COUNTER_MAX),
+           .POSTP_VALUE_WIDTH(POSTP_VALUE_WIDTH),
+           .POSTP_ROW_WIDTH(POSTP_ROW_WIDTH),
+           .POSTP_COL_WIDTH(POSTP_COL_WIDTH),
+           .POSTP_ISTAIL_WIDTH(POSTP_ISTAIL_WIDTH),
+           .POSTP_ISVALID_WIDTH(POSTP_ISVALID_WIDTH),
+           .POSTP_STDATA_WIDTH(POSTP_STDATA_WIDTH),
+           .POSTP_MERGE_WAYS(POSTP_MERGE_WAYS),
+           .POSTP_FINAL_ELEM_WIDTH(POSTP_FINAL_ELEM_WIDTH),
+           .POSTP_VALID_DATA_CNT_WIDTH(POSTP_VALID_DATA_CNT_WIDTH),
+           .POSTP_AL_FIFO_DEPTH(POSTP_AL_FIFO_DEPTH),
+           .POSTP_AL_FIFO_CREDIT_WIDTH(POSTP_AL_FIFO_CREDIT_WIDTH),
+           .POSTP_AL_N_LAYERS(POSTP_AL_N_LAYERS),
+           .POSTP_COO_FIFO_DEPTH(POSTP_COO_FIFO_DEPTH),
+           .POSTP_COO_DATA_WIDTH(POSTP_COO_DATA_WIDTH),
+           .POSTP_COO_FIFO_CREDIT_WIDTH(POSTP_COO_FIFO_CREDIT_WIDTH),
+           .POSTP_PIPE_LINE_STAGES(POSTP_PIPE_LINE_STAGES),
+           .POSTP_PIPE_LINE_STAGES2(POSTP_PIPE_LINE_STAGES2),
+           .POSTP_CAF_FIFO_DEPTH(POSTP_CAF_FIFO_DEPTH),
+           .POSTP_CAF_CREDIT_WIDTH(POSTP_CAF_CREDIT_WIDTH),
+           .POSTP_VALUE_INDEX_FIFO_DEPTH(POSTP_VALUE_INDEX_FIFO_DEPTH),
+           .POSTP_OMI_FIFO_CREDIT_WIDTH(POSTP_OMI_FIFO_CREDIT_WIDTH),
+           .POSTP_POINTER_FIFO_DEPTH(POSTP_POINTER_FIFO_DEPTH),
+           .POSTP_OMP_FIFO_CREDIT_WIDTH(POSTP_OMP_FIFO_CREDIT_WIDTH),
+           .POSTP_DRLI_DEPTH(POSTP_DRLI_DEPTH),
+           .POSTP_DRL_IN_FIFO_CREDIT_WIDTH(POSTP_DRL_IN_FIFO_CREDIT_WIDTH),
+           .POSTP_DRLO_DEPTH(POSTP_DRLO_DEPTH),
+           .POSTP_DRL_OUT_FIFO_CREDIT_WIDTH(POSTP_DRL_OUT_FIFO_CREDIT_WIDTH))
     main_inst (
                .clk(clk),
                .i_rst(rst),
@@ -528,53 +613,55 @@ module MainSim;
                .i_mbl_hbm_data(mbl_hbm_data),
                .i_mbl_hbm_data_valid(mbl_hbm_data_valid),
                .o_mbl_hbm_data_request(mbl_hbm_data_request),
-               .o_mt_dout(mt_dout),
-               .i_mt_credit_in(mt_credit_in));
+               .o_mc_rptr_tdata(mc_rptr_tdata),
+               .o_mc_rptr_tvalid(mc_rptr_tvalid),
+               .i_mc_rptr_tready(mc_rptr_tready),
+               .o_mc_cv_tdata(mc_cv_tdata),
+               .o_mc_cv_tvalid(mc_cv_tvalid),
+               .i_mc_cv_tready(mc_cv_tready));
 
 
-    always @(posedge clk) begin
-        if (rst) begin
-            mt_credit_in <= 0;
-        end else begin
-            if (mt_dout[MT_VALID_BIT]) begin
-                mt_credit_in <= MT_N_WAYS;
-            end else begin
-                mt_credit_in <= 0;
-            end
-        end
-    end
+    ////// matrix C (result)
 
+    integer fd_mc_rptr;
+    integer fd_mc_cv;
+
+    reg  [63:0] bcounter_mc_cv;
 
     initial begin
-        fd_mt_dout = $fopen("mt_dout.csv", "w");
+        fd_mc_rptr = $fopen("hw_product_ptr.csv", "w");
+        fd_mc_cv = $fopen("hw_product_idxval.csv", "w");
     end
 
-    reg  [63:0] bundle_counter;
     always @(posedge clk) begin
         if (rst) begin
-            bundle_counter <= 0;
+            bcounter_mc_cv <= 0;
         end else begin
-            if (mt_dout[MT_VALID_BIT]) begin
-                bundle_counter <= bundle_counter + 1;
-                if (!mt_dout[(MT_N_WAYS-1)*MT_DATA_WIDTH+MT_TAIL_BIT] &&
-                    (bundle_counter + 1) % 100 == 0) begin
-                    $display("number of records output from merge tree (excl tails) = %0d",
-                             ((bundle_counter + 1) * MT_N_WAYS));
+            if (mc_rptr_tvalid && mc_rptr_tready) begin
+                for (i = 0; i < MT_N_WAYS; i = i + 1) begin
+                    $fdisplay(fd_mc_rptr, "%0d", mc_rptr_tdata[i*RPTR_WIDTH +: RPTR_WIDTH]);
+                end
+            end
+
+            if (mc_cv_tvalid && mc_cv_tready) begin
+                for (i = 0; i < MT_N_WAYS; i = i + 1) begin
+                    $fdisplay(fd_mc_cv, "%0d,%.6e",
+                              mc_cv_tdata[i*CV_WIDTH+COL_LSB +: COL_WIDTH],
+                              $bitstoshortreal(mc_cv_tdata[i*CV_WIDTH+VAL_LSB +: VAL_WIDTH]));
                 end
 
-                for (i = 0; i < MT_N_WAYS; i = i + 1) begin
-                    if (!mt_dout[i*MT_DATA_WIDTH+MT_TAIL_BIT]) begin
-                        $fdisplay(fd_mt_dout, "%0d,%0d,%0d",
-                                  mt_dout[i*MT_DATA_WIDTH+MT_ROW_LSB +: ROW_WIDTH],
-                                  mt_dout[i*MT_DATA_WIDTH+MT_COL_LSB +: COL_WIDTH],
-                                  mt_dout[i*MT_DATA_WIDTH+MT_VAL_LSB +: VAL_WIDTH]);
-                    end else begin
-                        $display("number of records output from merge tree (excl tails) = %0d [done]",
-                                 (bundle_counter * MT_N_WAYS + i));
-                        $fclose(fd_mt_dout);
-                        $finish;
-                    end
+                bcounter_mc_cv <= bcounter_mc_cv + 1;
+                if ((bcounter_mc_cv + 1) % 100 == 0) begin
+                    $display("number of output column-value tuples (incl tails) = %0d",
+                             (bcounter_mc_cv + 1) * MT_N_WAYS);
                 end
+            end
+
+            if(main_inst.postp_output_detect_tail) begin
+                $display("[done]");
+                $fclose(fd_mc_rptr);
+                $fclose(fd_mc_cv);
+                $finish;
             end
         end
     end

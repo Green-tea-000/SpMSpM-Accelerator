@@ -1,6 +1,8 @@
 #ifndef __UTIL__
 #define __UTIL__
 
+#define FP_PRECISION 6
+
 #include <cassert>
 #include <iostream>
 #include <fstream>
@@ -47,6 +49,7 @@ namespace spm {
     void SparseVectorAdd(std::vector<ValueIndex>& vector_a,
                          std::vector<ValueIndex>& vector_b,
                          std::vector<ValueIndex>& vector_sum);
+    void ZeroElimination(SparseMatrix& matrix);
     void PointerArrayCalc(SparseMatrix& matrix);
     void SparseMatrixAdd(SparseMatrix& matrix_a,
                          SparseMatrix& matrix_b,

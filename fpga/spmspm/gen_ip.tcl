@@ -152,3 +152,125 @@ set_property -dict [list \
     [get_ips axil_cdc_sync]
 
 generate_target all [get_files ./${IP_DIR}/axil_cdc_sync/axil_cdc_sync.xci]
+
+
+##### FP Multiplier
+create_ip -name floating_point \
+    -vendor xilinx.com \
+    -library ip \
+    -version 7.1 \
+    -module_name mulfp32_1 \
+    -dir ./${IP_DIR}
+
+set_property -dict [list \
+                        CONFIG.A_Precision_Type {Single} \
+                        CONFIG.Axi_Optimize_Goal {Resources} \
+                        CONFIG.C_A_Exponent_Width {8} \
+                        CONFIG.C_A_Fraction_Width {24} \
+                        CONFIG.C_Latency {4} \
+                        CONFIG.C_Mult_Usage {Full_Usage} \
+                        CONFIG.C_Rate {1} \
+                        CONFIG.C_Result_Exponent_Width {8} \
+                        CONFIG.C_Result_Fraction_Width {24} \
+                        CONFIG.Component_Name {mulfp32_1} \
+                        CONFIG.Flow_Control {Blocking} \
+                        CONFIG.Has_ARESETn {true} \
+                        CONFIG.Has_RESULT_TREADY {true} \
+                        CONFIG.Maximum_Latency {false} \
+                        CONFIG.Operation_Type {Multiply} \
+                        CONFIG.Result_Precision_Type {Single}] \
+    [get_ips mulfp32_1]
+
+generate_target all [get_files ./${IP_DIR}/mulfp32_1/mulfp32_1.xci]
+
+
+##### FP Accumulator
+create_ip -name floating_point \
+    -vendor xilinx.com \
+    -library ip \
+    -version 7.1 \
+    -module_name accfp32_1 \
+    -dir ./${IP_DIR}
+
+set_property -dict [list \
+                        CONFIG.A_Precision_Type {Single} \
+                        CONFIG.Add_Sub_Value {Add} \
+                        CONFIG.C_A_Exponent_Width {8} \
+                        CONFIG.C_A_Fraction_Width {24} \
+                        CONFIG.C_Latency {5} \
+                        CONFIG.C_Mult_Usage {Full_Usage} \
+                        CONFIG.C_Rate {1} \
+                        CONFIG.C_Result_Exponent_Width {8} \
+                        CONFIG.C_Result_Fraction_Width {24} \
+                        CONFIG.Component_Name {accfp32_1} \
+                        CONFIG.Has_ARESETn {true} \
+                        CONFIG.Has_A_TLAST {true} \
+                        CONFIG.Maximum_Latency {false} \
+                        CONFIG.Operation_Type {Accumulator} \
+                        CONFIG.RESULT_TLAST_Behv {Pass_A_TLAST} \
+                        CONFIG.Result_Precision_Type {Single}] \
+    [get_ips accfp32_1]
+
+generate_target all [get_files ./${IP_DIR}/accfp32_1/accfp32_1.xci]
+
+
+##### float 32  Adder for Adder Network (float adder 1)
+create_ip -name floating_point \
+    -vendor xilinx.com \
+    -library ip \
+    -version 7.1 \
+    -module_name addfp32_0\
+    -dir ./${IP_DIR}
+
+set_property -dict [list \
+                        CONFIG.A_Precision_Type {Single} \
+                        CONFIG.Add_Sub_Value {Add} \
+                        CONFIG.C_A_Exponent_Width {8} \
+                        CONFIG.C_A_Fraction_Width {24} \
+                        CONFIG.C_Accum_Input_Msb {15} \
+                        CONFIG.C_Accum_Lsb {-24} \
+                        CONFIG.C_Accum_Msb {32} \
+                        CONFIG.C_Has_OVERFLOW {false} \
+                        CONFIG.C_Latency {4} \
+                        CONFIG.C_Mult_Usage {Full_Usage} \
+                        CONFIG.C_Rate {1} \
+                        CONFIG.C_Result_Exponent_Width {8} \
+                        CONFIG.C_Result_Fraction_Width {24} \
+                        CONFIG.Component_Name {addfp32_0} \
+                        CONFIG.Has_ARESETn {true} \
+                        CONFIG.Maximum_Latency {false} \
+                        CONFIG.Result_Precision_Type {Single}] \
+    [get_ips addfp32_0]
+
+generate_target all [get_files ./${IP_DIR}/addfp32_0/addfp32_0.xci]
+
+
+##### float 32  Adder for Coo Adder (float adder 2)
+create_ip -name floating_point \
+    -vendor xilinx.com \
+    -library ip \
+    -version 7.1 \
+    -module_name addfp32_1\
+    -dir ./${IP_DIR}
+
+set_property -dict [list \
+                        CONFIG.A_Precision_Type {Single} \
+                        CONFIG.Add_Sub_Value {Add} \
+                        CONFIG.C_A_Exponent_Width {8} \
+                        CONFIG.C_A_Fraction_Width {24} \
+                        CONFIG.C_Accum_Input_Msb {15} \
+                        CONFIG.C_Accum_Lsb {-24} \
+                        CONFIG.C_Accum_Msb {32} \
+                        CONFIG.C_Has_OVERFLOW {false} \
+                        CONFIG.C_Latency {4} \
+                        CONFIG.C_Mult_Usage {Full_Usage} \
+                        CONFIG.C_Rate {1} \
+                        CONFIG.C_Result_Exponent_Width {8} \
+                        CONFIG.C_Result_Fraction_Width {24} \
+                        CONFIG.Component_Name {addfp32_1} \
+                        CONFIG.Has_ARESETn {true} \
+                        CONFIG.Maximum_Latency {false} \
+                        CONFIG.Result_Precision_Type {Single}] \
+    [get_ips addfp32_1]
+
+generate_target all [get_files ./${IP_DIR}/addfp32_1/addfp32_1.xci]

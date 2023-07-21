@@ -203,8 +203,14 @@ namespace spm {
 
         for (int i = 0; i < (int) matrix.value_index_array.size(); i++) {
             for (int j = 0; j < (int) matrix.value_index_array[i].size(); j++) {
-                idxval_file << matrix.value_index_array[i][j].index << ","
-                            << matrix.value_index_array[i][j].value << "\n";
+                // integer value
+                // idxval_file << matrix.value_index_array[i][j].index << ","
+                //             << matrix.value_index_array[i][j].value << "\n";
+
+                // floating point value
+                idxval_file << matrix.value_index_array[i][j].index << ",";
+                idxval_file << std::scientific << std::setprecision(FP_PRECISION)
+                            << ((float) (matrix.value_index_array[i][j].value)) << "\n";
             }
         }
 
@@ -226,9 +232,16 @@ namespace spm {
 
         for (int i = 0; i < (int) matrix.value_index_array.size(); i++) {
             for (int j = 0; j < (int) matrix.value_index_array[i].size(); j++) {
+                // integer value
+                // coo_file << i << ","
+                //          << matrix.value_index_array[i][j].index << ","
+                //          << matrix.value_index_array[i][j].value << "\n";
+
+                // floating point value
                 coo_file << i << ","
-                         << matrix.value_index_array[i][j].index << ","
-                         << matrix.value_index_array[i][j].value << "\n";
+                         << matrix.value_index_array[i][j].index << ",";
+                coo_file << std::scientific << std::setprecision(FP_PRECISION)
+                         << ((float) (matrix.value_index_array[i][j].value)) << "\n";
             }
         }
 
@@ -279,7 +292,10 @@ namespace spm {
             for (int j = 0; j < n2; j++) {
                 if (((std::rand() * 1.0) / RAND_MAX) <= density) {
                     n_nonzeros++;
-                    rand_value = rand_value_generator() % value_max;
+                    rand_value = 0;
+                    while (rand_value == 0) {
+                        rand_value = rand_value_generator() % value_max;
+                    }
                     value_index_array[i].push_back({(int)rand_value, j});
                 }
             }
@@ -399,6 +415,17 @@ namespace spm {
     }
 
 
+    void ZeroElimination(SparseMatrix& matrix) {
+        for (int i = 0; i < (int) matrix.value_index_array.size(); i++) {
+            for (auto ip = matrix.value_index_array[i].begin(); ip != matrix.value_index_array[i].end(); ip++) {
+                if ((*ip).value == 0) {
+                    matrix.value_index_array[i].erase(ip);
+                }
+            }
+        }
+    }
+
+
     void PointerArrayCalc(SparseMatrix& matrix) {
         matrix.pointer_array.clear();
 
@@ -468,6 +495,9 @@ namespace spm {
         }
 
         for (int i = 0; i < n_ways; i++) {
+            // zero elements are kept in partial matrices
+            // to be able to compare the execution result with hardware;
+            // to remove zero elements from partial matrices, call ZeroElimination(matrix_partial[i])
             PointerArrayCalc(matrix_partial[i]);
 
             SparseMatrix m;
@@ -475,6 +505,7 @@ namespace spm {
             matrix_product = m;
         }
 
+        ZeroElimination(matrix_product);
         PointerArrayCalc(matrix_product);
     }
 

@@ -85,7 +85,42 @@ module Main
     parameter MT_MERGE_FIFO_LEN      = 4,
     parameter MT_I_CREDIT_WIDTH      = $clog2(MT_N_WAYS + 1),
     parameter MT_O_CREDIT_WIDTH      = $clog2(2 + 1),
-    parameter MT_CREDIT_COUNTER_MAX  = MT_N_WAYS * MT_MERGE_FIFO_LEN)
+    parameter MT_CREDIT_COUNTER_MAX  = MT_N_WAYS * MT_MERGE_FIFO_LEN,
+    ////// post-processing unit
+    parameter POSTP_VALUE_WIDTH               = VAL_WIDTH,
+    parameter POSTP_ROW_WIDTH                 = ROW_WIDTH,
+    parameter POSTP_COL_WIDTH                 = COL_WIDTH,
+    parameter POSTP_ISTAIL_WIDTH              = 1,
+    parameter POSTP_ISVALID_WIDTH             = 1,
+    parameter POSTP_STDATA_WIDTH              = MT_DATA_WIDTH,
+    //
+    parameter POSTP_MERGE_WAYS                = MT_N_WAYS,
+    parameter POSTP_FINAL_ELEM_WIDTH          = RPTR_WIDTH,
+    parameter POSTP_VALID_DATA_CNT_WIDTH      = $clog2(MT_N_WAYS + 1),
+    //
+    parameter POSTP_AL_FIFO_DEPTH             = 128,
+    parameter POSTP_AL_FIFO_CREDIT_WIDTH      = $clog2(MT_N_WAYS * POSTP_AL_FIFO_DEPTH + 1),
+    parameter POSTP_AL_N_LAYERS               = 2,
+    //
+    parameter POSTP_COO_FIFO_DEPTH            = MT_MERGE_FIFO_LEN * 1,
+    parameter POSTP_COO_DATA_WIDTH            = MT_DATA_WIDTH,
+    parameter POSTP_COO_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_COO_FIFO_DEPTH + 1),
+    //
+    parameter POSTP_PIPE_LINE_STAGES          = 4,
+    parameter POSTP_PIPE_LINE_STAGES2         = 4,
+    parameter POSTP_CAF_FIFO_DEPTH            = 32,
+    parameter POSTP_CAF_CREDIT_WIDTH          = $clog2(MT_N_WAYS * POSTP_CAF_FIFO_DEPTH + 1),
+    //
+    parameter POSTP_VALUE_INDEX_FIFO_DEPTH    = 8,
+    parameter POSTP_OMI_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_VALUE_INDEX_FIFO_DEPTH + 1),
+    //
+    parameter POSTP_POINTER_FIFO_DEPTH        = 8,
+    parameter POSTP_OMP_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_POINTER_FIFO_DEPTH + 1),
+    //
+    parameter POSTP_DRLI_DEPTH                = 8,
+    parameter POSTP_DRL_IN_FIFO_CREDIT_WIDTH  = $clog2(POSTP_DRLI_DEPTH + 1),
+    parameter POSTP_DRLO_DEPTH                = 8,
+    parameter POSTP_DRL_OUT_FIFO_CREDIT_WIDTH = $clog2(MT_N_WAYS * POSTP_DRLO_DEPTH + 1))
     (
      input  wire                                           clk,
      input  wire                                           i_rst,
@@ -109,9 +144,13 @@ module Main
      input  wire [MBL_N_HBM_CHANNELS*HBM_DATA_WIDTH-1 : 0] i_mbl_hbm_data,
      input  wire [MBL_N_HBM_CHANNELS-1 : 0]                i_mbl_hbm_data_valid,
      output wire [MBL_N_HBM_CHANNELS-1 : 0]                o_mbl_hbm_data_request,
-     ////// interface to post processing unit
-     output wire [MT_N_WAYS*MT_DATA_WIDTH-1 : 0]           o_mt_dout,
-     input  wire [MT_I_CREDIT_WIDTH-1 : 0]                 i_mt_credit_in);
+     ////// interface to HBM controller (matrix C)
+     output wire [MT_N_WAYS*RPTR_WIDTH-1 : 0]              o_mc_rptr_tdata,
+     output wire                                           o_mc_rptr_tvalid,
+     input  wire                                           i_mc_rptr_tready,
+     output wire [MT_N_WAYS*CV_WIDTH-1 : 0]                o_mc_cv_tdata,
+     output wire                                           o_mc_cv_tvalid,
+     input  wire                                           i_mc_cv_tready);
 
 
     localparam MT_WAY_WIDTH = $clog2(MT_N_WAYS);
@@ -223,6 +262,23 @@ module Main
     wire [MT_N_WAYS*MT_DATA_WIDTH-1 : 0]     mt_dout;
     wire [MT_N_WAYS*MT_O_CREDIT_WIDTH-1 : 0] mt_credit_out;
 
+    wire                                                              postp_output_impm_rvalid;
+    wire                                                              postp_output_spmm_finish;
+    wire [POSTP_ROW_WIDTH-1 : 0]                                      postp_input_max_row_id;
+    wire [31:0]                                                       postp_output_detect_tail;
+    wire                                                              postp_input_slave_tvalid;
+    wire                                                              postp_output_slave_tready;
+    wire [POSTP_STDATA_WIDTH*POSTP_MERGE_WAYS-1 : 0]                  postp_input_slave_tdata;
+    wire                                                              postp_output_master_ptrarr_tvalid;
+    wire                                                              postp_input_master_ptrarr_tready;
+    wire [POSTP_MERGE_WAYS*POSTP_FINAL_ELEM_WIDTH-1 : 0]              postp_output_master_ptrarr;
+    wire                                                              postp_output_master_idval_tvalid;
+    wire                                                              postp_input_master_idval_tready;
+    wire [POSTP_MERGE_WAYS*(POSTP_COL_WIDTH+POSTP_VALUE_WIDTH)-1 : 0] postp_output_master_idval;
+
+    reg  [MT_I_CREDIT_WIDTH-1 : 0]                                    postp_credit_to_mt;
+    reg  [POSTP_ROW_WIDTH-1 : 0]                                      tmp_row_max;
+
     genvar genvar_i;
     genvar genvar_j;
 
@@ -239,7 +295,10 @@ module Main
         end
     endgenerate
 
-    assign o_mt_dout = mt_dout;
+    assign o_mc_rptr_tdata = postp_output_master_ptrarr;
+    assign o_mc_rptr_tvalid = postp_output_master_ptrarr_tvalid;
+    assign o_mc_cv_tdata = postp_output_master_idval;
+    assign o_mc_cv_tvalid = postp_output_master_idval_tvalid;
 
 
     ////// matrix A loader
@@ -710,7 +769,7 @@ module Main
         end
     endgenerate
 
-    assign mt_credit_in = i_mt_credit_in;
+    assign mt_credit_in = postp_credit_to_mt;
 
     MergeTree #(
                 .ROW_WIDTH(ROW_WIDTH),
@@ -735,5 +794,72 @@ module Main
         .i_credit(mt_credit_in),
         .o_out(mt_dout),
         .o_credit(mt_credit_out));
+
+
+    ////// post-processing unit
+
+    always @(posedge clk) begin
+        tmp_row_max <= 100;
+    end
+
+    assign postp_input_max_row_id = tmp_row_max;
+    assign postp_input_slave_tvalid = mt_dout[MT_VALID_BIT];
+    assign postp_input_slave_tdata = mt_dout;
+    assign postp_input_master_ptrarr_tready = i_mc_rptr_tready;
+    assign postp_input_master_idval_tready = i_mc_cv_tready;
+
+    PostProcess #(
+                  .VALUE_WIDTH(POSTP_VALUE_WIDTH),
+                  .ROW_WIDTH(POSTP_ROW_WIDTH),
+                  .COL_WIDTH(POSTP_COL_WIDTH),
+                  .ISTAIL_WIDTH(POSTP_ISTAIL_WIDTH),
+                  .ISVALID_WIDTH(POSTP_ISVALID_WIDTH),
+                  .STDATA_WIDTH(POSTP_STDATA_WIDTH),
+                  .MERGE_WAYS(POSTP_MERGE_WAYS),
+                  .FINAL_ELEM_WIDTH(POSTP_FINAL_ELEM_WIDTH),
+                  .VALID_DATA_CNT_WIDTH(POSTP_VALID_DATA_CNT_WIDTH),
+                  .AL_FIFO_DEPTH(POSTP_AL_FIFO_DEPTH),
+                  .AL_FIFO_CREDIT_WIDTH(POSTP_AL_FIFO_CREDIT_WIDTH),
+                  .AL_N_LAYERS(POSTP_AL_N_LAYERS),
+                  .COO_FIFO_DEPTH(POSTP_COO_FIFO_DEPTH),
+                  .COO_DATA_WIDTH(POSTP_COO_DATA_WIDTH),
+                  .COO_FIFO_CREDIT_WIDTH(POSTP_COO_FIFO_CREDIT_WIDTH),
+                  .PIPE_LINE_STAGES(POSTP_PIPE_LINE_STAGES),
+                  .PIPE_LINE_STAGES2(POSTP_PIPE_LINE_STAGES2),
+                  .CAF_FIFO_DEPTH(POSTP_CAF_FIFO_DEPTH),
+                  .CAF_CREDIT_WIDTH(POSTP_CAF_CREDIT_WIDTH),
+                  .VALUE_INDEX_FIFO_DEPTH(POSTP_VALUE_INDEX_FIFO_DEPTH),
+                  .OMI_FIFO_CREDIT_WIDTH(POSTP_OMI_FIFO_CREDIT_WIDTH),
+                  .POINTER_FIFO_DEPTH(POSTP_POINTER_FIFO_DEPTH),
+                  .OMP_FIFO_CREDIT_WIDTH(POSTP_OMP_FIFO_CREDIT_WIDTH),
+                  .DRLI_DEPTH(POSTP_DRLI_DEPTH),
+                  .DRL_IN_FIFO_CREDIT_WIDTH(POSTP_DRL_IN_FIFO_CREDIT_WIDTH),
+                  .DRLO_DEPTH(POSTP_DRLO_DEPTH),
+                  .DRL_OUT_FIFO_CREDIT_WIDTH(POSTP_DRL_OUT_FIFO_CREDIT_WIDTH))
+    postp (
+           .clk(clk),
+           .rst(i_rst),
+           .output_impm_rvalid(postp_output_impm_rvalid),
+           .output_spmm_finish(postp_output_spmm_finish),
+           .input_max_row_id(postp_input_max_row_id),
+           .output_detect_tail(postp_output_detect_tail),
+           .output_slave_tready(postp_output_slave_tready),
+           .input_slave_tvalid(postp_input_slave_tvalid),
+           .input_slave_tdata(postp_input_slave_tdata),
+           .input_master_idval_tready(postp_input_master_idval_tready),
+           .output_master_idval_tvalid(postp_output_master_idval_tvalid),
+           .output_master_idval(postp_output_master_idval),
+           .input_master_ptrarr_tready(postp_input_master_ptrarr_tready), 
+           .output_master_ptrarr_tvalid(postp_output_master_ptrarr_tvalid),
+           .output_master_ptrarr(postp_output_master_ptrarr));
+
+    // credit to merge tree
+    always @(posedge clk) begin
+        if (i_rst) begin
+            postp_credit_to_mt <= 0;
+        end else begin
+            postp_credit_to_mt <= (postp_output_impm_rvalid)? MT_N_WAYS : 0;
+        end
+    end
 
 endmodule
