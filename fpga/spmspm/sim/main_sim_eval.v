@@ -197,8 +197,8 @@ module MainSimEval;
 
     localparam HBM_ACCESS_CYCLES_MA = (ACCEL_FREQ * (HBM_DATA_WIDTH / 8)) / (1000 * HBM_BW_SEQ * 1);
     localparam HBM_ACCESS_CYCLES_MB = (ACCEL_FREQ * (HBM_DATA_WIDTH / 8)) / (1000 * HBM_BW_RAND * 1);
-    localparam HBM_ACCESS_CYCLES_MC_RPTR = (ACCEL_FREQ * ((MT_N_WAYS*RPTR_WIDTH) / 8)) / (1000 * HBM_BW_RAND * 1);
-    localparam HBM_ACCESS_CYCLES_MC_CV = (ACCEL_FREQ * ((MT_N_WAYS*CV_WIDTH) / 8)) / (1000 * HBM_BW_RAND * 1);
+    localparam HBM_ACCESS_CYCLES_MC_RPTR = (ACCEL_FREQ * ((MT_N_WAYS*RPTR_WIDTH) / 8)) / (1000 * HBM_BW_SEQ * 1);
+    localparam HBM_ACCESS_CYCLES_MC_CV = (ACCEL_FREQ * ((MT_N_WAYS*CV_WIDTH) / 8)) / (1000 * HBM_BW_SEQ * 1);
 
     /***********************************************************************/
 
