@@ -86,13 +86,49 @@ module KrnlMain
     parameter int MT_I_CREDIT_WIDTH     = $clog2(MT_N_WAYS + 1),
     parameter int MT_O_CREDIT_WIDTH     = $clog2(2 + 1),
     parameter MT_CREDIT_COUNTER_MAX     = MT_N_WAYS * MT_MERGE_FIFO_LEN,
+    ////// post-processing unit
+    parameter POSTP_VALUE_WIDTH                   = VAL_WIDTH,
+    parameter POSTP_ROW_WIDTH                     = ROW_WIDTH,
+    parameter POSTP_COL_WIDTH                     = COL_WIDTH,
+    parameter POSTP_ISTAIL_WIDTH                  = 1,
+    parameter POSTP_ISVALID_WIDTH                 = 1,
+    parameter POSTP_STDATA_WIDTH                  = MT_DATA_WIDTH,
+    //
+    parameter POSTP_MERGE_WAYS                    = MT_N_WAYS,
+    parameter POSTP_FINAL_ELEM_WIDTH              = RPTR_WIDTH,
+    parameter int POSTP_VALID_DATA_CNT_WIDTH      = $clog2(MT_N_WAYS + 1),
+    //
+    parameter POSTP_AL_FIFO_DEPTH                 = 128,
+    parameter int POSTP_AL_FIFO_CREDIT_WIDTH      = $clog2(MT_N_WAYS * POSTP_AL_FIFO_DEPTH + 1),
+    parameter POSTP_AL_N_LAYERS                   = 2,
+    //
+    parameter POSTP_COO_FIFO_DEPTH                = MT_MERGE_FIFO_LEN * 1,
+    parameter POSTP_COO_DATA_WIDTH                = MT_DATA_WIDTH,
+    parameter int POSTP_COO_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_COO_FIFO_DEPTH + 1),
+    //
+    parameter POSTP_PIPE_LINE_STAGES              = 4,
+    parameter POSTP_PIPE_LINE_STAGES2             = 4,
+    parameter POSTP_CAF_FIFO_DEPTH                = 32,
+    parameter int POSTP_CAF_CREDIT_WIDTH          = $clog2(MT_N_WAYS * POSTP_CAF_FIFO_DEPTH + 1),
+    //
+    parameter POSTP_VALUE_INDEX_FIFO_DEPTH        = 8,
+    parameter int POSTP_OMI_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_VALUE_INDEX_FIFO_DEPTH + 1),
+    //
+    parameter POSTP_POINTER_FIFO_DEPTH            = 8,
+    parameter int POSTP_OMP_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_POINTER_FIFO_DEPTH + 1),
+    //
+    parameter POSTP_DRLI_DEPTH                    = 8,
+    parameter int POSTP_DRL_IN_FIFO_CREDIT_WIDTH  = $clog2(POSTP_DRLI_DEPTH + 1),
+    parameter POSTP_DRLO_DEPTH                    = 8,
+    parameter int POSTP_DRL_OUT_FIFO_CREDIT_WIDTH = $clog2(MT_N_WAYS * POSTP_DRLO_DEPTH + 1),
     ////// AXI stream
     parameter AXIS_MAL_RPTR_WIDTH       = HBM_DATA_WIDTH,
     parameter AXIS_MAL_CV_WIDTH         = HBM_DATA_WIDTH,
     parameter AXIS_MAL_CV_INFO_WIDTH    = CV_BLK_INFO_WIDTH,
     parameter AXIS_MBL_ADDR_WIDTH       = HBM_ADDR_WIDTH,
     parameter AXIS_MBL_DATA_WIDTH       = HBM_DATA_WIDTH,
-    parameter int AXIS_DOUT_WIDTH       = HBM_DATA_WIDTH,//2**($clog2(MT_DATA_WIDTH)),
+    parameter AXIS_MC_RPTR_WIDTH        = MT_N_WAYS * RPTR_WIDTH,
+    parameter AXIS_MC_CV_WIDTH          = MT_N_WAYS * CV_WIDTH,
     ///// AXI lite
     parameter AXIL_ADDR_WIDTH           = 12,
     // only AXIL_DATA_WIDTH=32 is supported
@@ -140,6 +176,54 @@ module KrnlMain
      output wire                                axis_mbl_addr3_tvalid,
      input  wire                                axis_mbl_addr3_tready,
      output wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    axis_mbl_addr3_tdata,
+     // // AXI stream (master) interface axis_mbl_addr4 (address for loading cv tuples of matrix B from HBM)
+     // output wire                                axis_mbl_addr4_tvalid,
+     // input  wire                                axis_mbl_addr4_tready,
+     // output wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    axis_mbl_addr4_tdata,
+     // // AXI stream (master) interface axis_mbl_addr5 (address for loading cv tuples of matrix B from HBM)
+     // output wire                                axis_mbl_addr5_tvalid,
+     // input  wire                                axis_mbl_addr5_tready,
+     // output wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    axis_mbl_addr5_tdata,
+     // // AXI stream (master) interface axis_mbl_addr6 (address for loading cv tuples of matrix B from HBM)
+     // output wire                                axis_mbl_addr6_tvalid,
+     // input  wire                                axis_mbl_addr6_tready,
+     // output wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    axis_mbl_addr6_tdata,
+     // // AXI stream (master) interface axis_mbl_addr7 (address for loading cv tuples of matrix B from HBM)
+     // output wire                                axis_mbl_addr7_tvalid,
+     // input  wire                                axis_mbl_addr7_tready,
+     // output wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    axis_mbl_addr7_tdata,
+     // // AXI stream (master) interface axis_mbl_addr8 (address for loading cv tuples of matrix B from HBM)
+     // output wire                                axis_mbl_addr8_tvalid,
+     // input  wire                                axis_mbl_addr8_tready,
+     // output wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    axis_mbl_addr8_tdata,
+     // // AXI stream (master) interface axis_mbl_addr9 (address for loading cv tuples of matrix B from HBM)
+     // output wire                                axis_mbl_addr9_tvalid,
+     // input  wire                                axis_mbl_addr9_tready,
+     // output wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    axis_mbl_addr9_tdata,
+     // // AXI stream (master) interface axis_mbl_addr10 (address for loading cv tuples of matrix B from HBM)
+     // output wire                                axis_mbl_addr10_tvalid,
+     // input  wire                                axis_mbl_addr10_tready,
+     // output wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    axis_mbl_addr10_tdata,
+     // // AXI stream (master) interface axis_mbl_addr11 (address for loading cv tuples of matrix B from HBM)
+     // output wire                                axis_mbl_addr11_tvalid,
+     // input  wire                                axis_mbl_addr11_tready,
+     // output wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    axis_mbl_addr11_tdata,
+     // // AXI stream (master) interface axis_mbl_addr12 (address for loading cv tuples of matrix B from HBM)
+     // output wire                                axis_mbl_addr12_tvalid,
+     // input  wire                                axis_mbl_addr12_tready,
+     // output wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    axis_mbl_addr12_tdata,
+     // // AXI stream (master) interface axis_mbl_addr13 (address for loading cv tuples of matrix B from HBM)
+     // output wire                                axis_mbl_addr13_tvalid,
+     // input  wire                                axis_mbl_addr13_tready,
+     // output wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    axis_mbl_addr13_tdata,
+     // // AXI stream (master) interface axis_mbl_addr14 (address for loading cv tuples of matrix B from HBM)
+     // output wire                                axis_mbl_addr14_tvalid,
+     // input  wire                                axis_mbl_addr14_tready,
+     // output wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    axis_mbl_addr14_tdata,
+     // // AXI stream (master) interface axis_mbl_addr15 (address for loading cv tuples of matrix B from HBM)
+     // output wire                                axis_mbl_addr15_tvalid,
+     // input  wire                                axis_mbl_addr15_tready,
+     // output wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    axis_mbl_addr15_tdata,
      // AXI stream (slave) interface axis_mbl_data0 (cv tuples of matrix B from HBM)
      input  wire                                axis_mbl_data0_tvalid,
      output wire                                axis_mbl_data0_tready,
@@ -156,38 +240,62 @@ module KrnlMain
      input  wire                                axis_mbl_data3_tvalid,
      output wire                                axis_mbl_data3_tready,
      input  wire [AXIS_MBL_DATA_WIDTH-1 : 0]    axis_mbl_data3_tdata,
-     // AXI stream (master) interface axis_dout0 (data output to HBM)
-     output wire                                axis_dout0_tvalid,
-     input  wire                                axis_dout0_tready,
-     output wire [AXIS_DOUT_WIDTH-1 : 0]        axis_dout0_tdata,
-     // AXI stream (master) interface axis_dout1 (data output to HBM)
-     output wire                                axis_dout1_tvalid,
-     input  wire                                axis_dout1_tready,
-     output wire [AXIS_DOUT_WIDTH-1 : 0]        axis_dout1_tdata,
-     // AXI stream (master) interface axis_dout2 (data output to HBM)
-     output wire                                axis_dout2_tvalid,
-     input  wire                                axis_dout2_tready,
-     output wire [AXIS_DOUT_WIDTH-1 : 0]        axis_dout2_tdata,
-     // AXI stream (master) interface axis_dout3 (data output to HBM)
-     output wire                                axis_dout3_tvalid,
-     input  wire                                axis_dout3_tready,
-     output wire [AXIS_DOUT_WIDTH-1 : 0]        axis_dout3_tdata,
-     // AXI stream (master) interface axis_dout4 (data output to HBM)
-     output wire                                axis_dout4_tvalid,
-     input  wire                                axis_dout4_tready,
-     output wire [AXIS_DOUT_WIDTH-1 : 0]        axis_dout4_tdata,
-     // AXI stream (master) interface axis_dout5 (data output to HBM)
-     output wire                                axis_dout5_tvalid,
-     input  wire                                axis_dout5_tready,
-     output wire [AXIS_DOUT_WIDTH-1 : 0]        axis_dout5_tdata,
-     // AXI stream (master) interface axis_dout6 (data output to HBM)
-     output wire                                axis_dout6_tvalid,
-     input  wire                                axis_dout6_tready,
-     output wire [AXIS_DOUT_WIDTH-1 : 0]        axis_dout6_tdata,
-     // AXI stream (master) interface axis_dout7 (data output to HBM)
-     output wire                                axis_dout7_tvalid,
-     input  wire                                axis_dout7_tready,
-     output wire [AXIS_DOUT_WIDTH-1 : 0]        axis_dout7_tdata,
+     // // AXI stream (slave) interface axis_mbl_data4 (cv tuples of matrix B from HBM)
+     // input  wire                                axis_mbl_data4_tvalid,
+     // output wire                                axis_mbl_data4_tready,
+     // input  wire [AXIS_MBL_DATA_WIDTH-1 : 0]    axis_mbl_data4_tdata,
+     // // AXI stream (slave) interface axis_mbl_data5 (cv tuples of matrix B from HBM)
+     // input  wire                                axis_mbl_data5_tvalid,
+     // output wire                                axis_mbl_data5_tready,
+     // input  wire [AXIS_MBL_DATA_WIDTH-1 : 0]    axis_mbl_data5_tdata,
+     // // AXI stream (slave) interface axis_mbl_data6 (cv tuples of matrix B from HBM)
+     // input  wire                                axis_mbl_data6_tvalid,
+     // output wire                                axis_mbl_data6_tready,
+     // input  wire [AXIS_MBL_DATA_WIDTH-1 : 0]    axis_mbl_data6_tdata,
+     // // AXI stream (slave) interface axis_mbl_data7 (cv tuples of matrix B from HBM)
+     // input  wire                                axis_mbl_data7_tvalid,
+     // output wire                                axis_mbl_data7_tready,
+     // input  wire [AXIS_MBL_DATA_WIDTH-1 : 0]    axis_mbl_data7_tdata,
+     // // AXI stream (slave) interface axis_mbl_data8 (cv tuples of matrix B from HBM)
+     // input  wire                                axis_mbl_data8_tvalid,
+     // output wire                                axis_mbl_data8_tready,
+     // input  wire [AXIS_MBL_DATA_WIDTH-1 : 0]    axis_mbl_data8_tdata,
+     // // AXI stream (slave) interface axis_mbl_data9 (cv tuples of matrix B from HBM)
+     // input  wire                                axis_mbl_data9_tvalid,
+     // output wire                                axis_mbl_data9_tready,
+     // input  wire [AXIS_MBL_DATA_WIDTH-1 : 0]    axis_mbl_data9_tdata,
+     // // AXI stream (slave) interface axis_mbl_data10 (cv tuples of matrix B from HBM)
+     // input  wire                                axis_mbl_data10_tvalid,
+     // output wire                                axis_mbl_data10_tready,
+     // input  wire [AXIS_MBL_DATA_WIDTH-1 : 0]    axis_mbl_data10_tdata,
+     // // AXI stream (slave) interface axis_mbl_data11 (cv tuples of matrix B from HBM)
+     // input  wire                                axis_mbl_data11_tvalid,
+     // output wire                                axis_mbl_data11_tready,
+     // input  wire [AXIS_MBL_DATA_WIDTH-1 : 0]    axis_mbl_data11_tdata,
+     // // AXI stream (slave) interface axis_mbl_data12 (cv tuples of matrix B from HBM)
+     // input  wire                                axis_mbl_data12_tvalid,
+     // output wire                                axis_mbl_data12_tready,
+     // input  wire [AXIS_MBL_DATA_WIDTH-1 : 0]    axis_mbl_data12_tdata,
+     // // AXI stream (slave) interface axis_mbl_data13 (cv tuples of matrix B from HBM)
+     // input  wire                                axis_mbl_data13_tvalid,
+     // output wire                                axis_mbl_data13_tready,
+     // input  wire [AXIS_MBL_DATA_WIDTH-1 : 0]    axis_mbl_data13_tdata,
+     // // AXI stream (slave) interface axis_mbl_data14 (cv tuples of matrix B from HBM)
+     // input  wire                                axis_mbl_data14_tvalid,
+     // output wire                                axis_mbl_data14_tready,
+     // input  wire [AXIS_MBL_DATA_WIDTH-1 : 0]    axis_mbl_data14_tdata,
+     // // AXI stream (slave) interface axis_mbl_data15 (cv tuples of matrix B from HBM)
+     // input  wire                                axis_mbl_data15_tvalid,
+     // output wire                                axis_mbl_data15_tready,
+     // input  wire [AXIS_MBL_DATA_WIDTH-1 : 0]    axis_mbl_data15_tdata,
+     // AXI stream (master) interface axis_mc_rptr (row pointers of matrix C to HBM)
+     output wire                                axis_mc_rptr_tvalid,
+     input  wire                                axis_mc_rptr_tready,
+     output wire [AXIS_MC_RPTR_WIDTH-1 : 0]     axis_mc_rptr_tdata,
+     // AXI stream (master) interface axis_mc_rptr (cv tuples of matrix C to HBM)
+     output wire                                axis_mc_cv_tvalid,
+     input  wire                                axis_mc_cv_tready,
+     output wire [AXIS_MC_CV_WIDTH-1 : 0]       axis_mc_cv_tdata,
      // AXI lite (slave) interface
      input  wire                                axil_slv_awvalid,
      output wire                                axil_slv_awready,
@@ -238,6 +346,54 @@ module KrnlMain
     wire                                int_axis_mbl_addr3_tready;
     wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    int_axis_mbl_addr3_tdata;
 
+    // wire                                int_axis_mbl_addr4_tvalid;
+    // wire                                int_axis_mbl_addr4_tready;
+    // wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    int_axis_mbl_addr4_tdata;
+
+    // wire                                int_axis_mbl_addr5_tvalid;
+    // wire                                int_axis_mbl_addr5_tready;
+    // wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    int_axis_mbl_addr5_tdata;
+
+    // wire                                int_axis_mbl_addr6_tvalid;
+    // wire                                int_axis_mbl_addr6_tready;
+    // wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    int_axis_mbl_addr6_tdata;
+
+    // wire                                int_axis_mbl_addr7_tvalid;
+    // wire                                int_axis_mbl_addr7_tready;
+    // wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    int_axis_mbl_addr7_tdata;
+
+    // wire                                int_axis_mbl_addr8_tvalid;
+    // wire                                int_axis_mbl_addr8_tready;
+    // wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    int_axis_mbl_addr8_tdata;
+
+    // wire                                int_axis_mbl_addr9_tvalid;
+    // wire                                int_axis_mbl_addr9_tready;
+    // wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    int_axis_mbl_addr9_tdata;
+
+    // wire                                int_axis_mbl_addr10_tvalid;
+    // wire                                int_axis_mbl_addr10_tready;
+    // wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    int_axis_mbl_addr10_tdata;
+
+    // wire                                int_axis_mbl_addr11_tvalid;
+    // wire                                int_axis_mbl_addr11_tready;
+    // wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    int_axis_mbl_addr11_tdata;
+
+    // wire                                int_axis_mbl_addr12_tvalid;
+    // wire                                int_axis_mbl_addr12_tready;
+    // wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    int_axis_mbl_addr12_tdata;
+
+    // wire                                int_axis_mbl_addr13_tvalid;
+    // wire                                int_axis_mbl_addr13_tready;
+    // wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    int_axis_mbl_addr13_tdata;
+
+    // wire                                int_axis_mbl_addr14_tvalid;
+    // wire                                int_axis_mbl_addr14_tready;
+    // wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    int_axis_mbl_addr14_tdata;
+
+    // wire                                int_axis_mbl_addr15_tvalid;
+    // wire                                int_axis_mbl_addr15_tready;
+    // wire [AXIS_MBL_ADDR_WIDTH-1 : 0]    int_axis_mbl_addr15_tdata;
+
     wire                                int_axis_mbl_data0_tvalid;
     wire                                int_axis_mbl_data0_tready;
     wire [AXIS_MBL_DATA_WIDTH-1 : 0]    int_axis_mbl_data0_tdata;
@@ -254,37 +410,61 @@ module KrnlMain
     wire                                int_axis_mbl_data3_tready;
     wire [AXIS_MBL_DATA_WIDTH-1 : 0]    int_axis_mbl_data3_tdata;
 
-    wire                                int_axis_dout0_tvalid;
-    wire                                int_axis_dout0_tready;
-    wire [AXIS_DOUT_WIDTH-1 : 0]        int_axis_dout0_tdata;
+    // wire                                int_axis_mbl_data4_tvalid;
+    // wire                                int_axis_mbl_data4_tready;
+    // wire [AXIS_MBL_DATA_WIDTH-1 : 0]    int_axis_mbl_data4_tdata;
 
-    wire                                int_axis_dout1_tvalid;
-    wire                                int_axis_dout1_tready;
-    wire [AXIS_DOUT_WIDTH-1 : 0]        int_axis_dout1_tdata;
+    // wire                                int_axis_mbl_data5_tvalid;
+    // wire                                int_axis_mbl_data5_tready;
+    // wire [AXIS_MBL_DATA_WIDTH-1 : 0]    int_axis_mbl_data5_tdata;
 
-    wire                                int_axis_dout2_tvalid;
-    wire                                int_axis_dout2_tready;
-    wire [AXIS_DOUT_WIDTH-1 : 0]        int_axis_dout2_tdata;
+    // wire                                int_axis_mbl_data6_tvalid;
+    // wire                                int_axis_mbl_data6_tready;
+    // wire [AXIS_MBL_DATA_WIDTH-1 : 0]    int_axis_mbl_data6_tdata;
 
-    wire                                int_axis_dout3_tvalid;
-    wire                                int_axis_dout3_tready;
-    wire [AXIS_DOUT_WIDTH-1 : 0]        int_axis_dout3_tdata;
+    // wire                                int_axis_mbl_data7_tvalid;
+    // wire                                int_axis_mbl_data7_tready;
+    // wire [AXIS_MBL_DATA_WIDTH-1 : 0]    int_axis_mbl_data7_tdata;
 
-    wire                                int_axis_dout4_tvalid;
-    wire                                int_axis_dout4_tready;
-    wire [AXIS_DOUT_WIDTH-1 : 0]        int_axis_dout4_tdata;
+    // wire                                int_axis_mbl_data8_tvalid;
+    // wire                                int_axis_mbl_data8_tready;
+    // wire [AXIS_MBL_DATA_WIDTH-1 : 0]    int_axis_mbl_data8_tdata;
 
-    wire                                int_axis_dout5_tvalid;
-    wire                                int_axis_dout5_tready;
-    wire [AXIS_DOUT_WIDTH-1 : 0]        int_axis_dout5_tdata;
+    // wire                                int_axis_mbl_data9_tvalid;
+    // wire                                int_axis_mbl_data9_tready;
+    // wire [AXIS_MBL_DATA_WIDTH-1 : 0]    int_axis_mbl_data9_tdata;
 
-    wire                                int_axis_dout6_tvalid;
-    wire                                int_axis_dout6_tready;
-    wire [AXIS_DOUT_WIDTH-1 : 0]        int_axis_dout6_tdata;
+    // wire                                int_axis_mbl_data10_tvalid;
+    // wire                                int_axis_mbl_data10_tready;
+    // wire [AXIS_MBL_DATA_WIDTH-1 : 0]    int_axis_mbl_data10_tdata;
 
-    wire                                int_axis_dout7_tvalid;
-    wire                                int_axis_dout7_tready;
-    wire [AXIS_DOUT_WIDTH-1 : 0]        int_axis_dout7_tdata;
+    // wire                                int_axis_mbl_data11_tvalid;
+    // wire                                int_axis_mbl_data11_tready;
+    // wire [AXIS_MBL_DATA_WIDTH-1 : 0]    int_axis_mbl_data11_tdata;
+
+    // wire                                int_axis_mbl_data12_tvalid;
+    // wire                                int_axis_mbl_data12_tready;
+    // wire [AXIS_MBL_DATA_WIDTH-1 : 0]    int_axis_mbl_data12_tdata;
+
+    // wire                                int_axis_mbl_data13_tvalid;
+    // wire                                int_axis_mbl_data13_tready;
+    // wire [AXIS_MBL_DATA_WIDTH-1 : 0]    int_axis_mbl_data13_tdata;
+
+    // wire                                int_axis_mbl_data14_tvalid;
+    // wire                                int_axis_mbl_data14_tready;
+    // wire [AXIS_MBL_DATA_WIDTH-1 : 0]    int_axis_mbl_data14_tdata;
+
+    // wire                                int_axis_mbl_data15_tvalid;
+    // wire                                int_axis_mbl_data15_tready;
+    // wire [AXIS_MBL_DATA_WIDTH-1 : 0]    int_axis_mbl_data15_tdata;
+
+    wire                                int_axis_mc_rptr_tvalid;
+    wire                                int_axis_mc_rptr_tready;
+    wire [AXIS_MC_RPTR_WIDTH-1 : 0]     int_axis_mc_rptr_tdata;
+
+    wire                                int_axis_mc_cv_tvalid;
+    wire                                int_axis_mc_cv_tready;
+    wire [AXIS_MC_CV_WIDTH-1 : 0]       int_axis_mc_cv_tdata;
 
     wire                                int_axil_slv_awvalid;
     wire                                int_axil_slv_awready;
@@ -353,7 +533,8 @@ module KrnlMain
     axis_if #(.DATA_WIDTH(AXIS_MBL_ADDR_WIDTH)) axis_if_mbl_addr[MBL_N_HBM_CHANNELS]();
     axis_if #(.DATA_WIDTH(AXIS_MBL_DATA_WIDTH)) axis_if_mbl_data[MBL_N_HBM_CHANNELS]();
 
-    axis_if #(.DATA_WIDTH(AXIS_DOUT_WIDTH)) axis_if_dout[MT_N_WAYS]();
+    axis_if #(.DATA_WIDTH(AXIS_MC_RPTR_WIDTH)) axis_if_mc_rptr();
+    axis_if #(.DATA_WIDTH(AXIS_MC_CV_WIDTH)) axis_if_mc_cv();
 
 
     ////// synchronize AXI stream signals (cdc = clock domain crossing)
@@ -463,6 +644,186 @@ module KrnlMain
                            .m_axis_tready(axis_mbl_addr3_tready),
                            .m_axis_tdata(axis_mbl_addr3_tdata));
 
+    // axis_cdc_sync_mbl_addr
+    //   axis_sync_mbl_addr4 (
+    //                        // ap_clk_2 domain
+    //                        .s_axis_aresetn(ap_rst_n_2),
+    //                        .s_axis_aclk(ap_clk_2),
+    //                        .s_axis_tvalid(int_axis_mbl_addr4_tvalid),
+    //                        .s_axis_tready(int_axis_mbl_addr4_tready),
+    //                        .s_axis_tdata(int_axis_mbl_addr4_tdata),
+    //                        // ap_clk domain
+    //                        .m_axis_aclk(ap_clk),
+    //                        .m_axis_aresetn(ap_rst_n),
+    //                        .m_axis_tvalid(axis_mbl_addr4_tvalid),
+    //                        .m_axis_tready(axis_mbl_addr4_tready),
+    //                        .m_axis_tdata(axis_mbl_addr4_tdata));
+
+    // axis_cdc_sync_mbl_addr
+    //   axis_sync_mbl_addr5 (
+    //                        // ap_clk_2 domain
+    //                        .s_axis_aresetn(ap_rst_n_2),
+    //                        .s_axis_aclk(ap_clk_2),
+    //                        .s_axis_tvalid(int_axis_mbl_addr5_tvalid),
+    //                        .s_axis_tready(int_axis_mbl_addr5_tready),
+    //                        .s_axis_tdata(int_axis_mbl_addr5_tdata),
+    //                        // ap_clk domain
+    //                        .m_axis_aclk(ap_clk),
+    //                        .m_axis_aresetn(ap_rst_n),
+    //                        .m_axis_tvalid(axis_mbl_addr5_tvalid),
+    //                        .m_axis_tready(axis_mbl_addr5_tready),
+    //                        .m_axis_tdata(axis_mbl_addr5_tdata));
+
+    // axis_cdc_sync_mbl_addr
+    //   axis_sync_mbl_addr6 (
+    //                        // ap_clk_2 domain
+    //                        .s_axis_aresetn(ap_rst_n_2),
+    //                        .s_axis_aclk(ap_clk_2),
+    //                        .s_axis_tvalid(int_axis_mbl_addr6_tvalid),
+    //                        .s_axis_tready(int_axis_mbl_addr6_tready),
+    //                        .s_axis_tdata(int_axis_mbl_addr6_tdata),
+    //                        // ap_clk domain
+    //                        .m_axis_aclk(ap_clk),
+    //                        .m_axis_aresetn(ap_rst_n),
+    //                        .m_axis_tvalid(axis_mbl_addr6_tvalid),
+    //                        .m_axis_tready(axis_mbl_addr6_tready),
+    //                        .m_axis_tdata(axis_mbl_addr6_tdata));
+
+    // axis_cdc_sync_mbl_addr
+    //   axis_sync_mbl_addr7 (
+    //                        // ap_clk_2 domain
+    //                        .s_axis_aresetn(ap_rst_n_2),
+    //                        .s_axis_aclk(ap_clk_2),
+    //                        .s_axis_tvalid(int_axis_mbl_addr7_tvalid),
+    //                        .s_axis_tready(int_axis_mbl_addr7_tready),
+    //                        .s_axis_tdata(int_axis_mbl_addr7_tdata),
+    //                        // ap_clk domain
+    //                        .m_axis_aclk(ap_clk),
+    //                        .m_axis_aresetn(ap_rst_n),
+    //                        .m_axis_tvalid(axis_mbl_addr7_tvalid),
+    //                        .m_axis_tready(axis_mbl_addr7_tready),
+    //                        .m_axis_tdata(axis_mbl_addr7_tdata));
+
+    // axis_cdc_sync_mbl_addr
+    //   axis_sync_mbl_addr8 (
+    //                        // ap_clk_2 domain
+    //                        .s_axis_aresetn(ap_rst_n_2),
+    //                        .s_axis_aclk(ap_clk_2),
+    //                        .s_axis_tvalid(int_axis_mbl_addr8_tvalid),
+    //                        .s_axis_tready(int_axis_mbl_addr8_tready),
+    //                        .s_axis_tdata(int_axis_mbl_addr8_tdata),
+    //                        // ap_clk domain
+    //                        .m_axis_aclk(ap_clk),
+    //                        .m_axis_aresetn(ap_rst_n),
+    //                        .m_axis_tvalid(axis_mbl_addr8_tvalid),
+    //                        .m_axis_tready(axis_mbl_addr8_tready),
+    //                        .m_axis_tdata(axis_mbl_addr8_tdata));
+
+    // axis_cdc_sync_mbl_addr
+    //   axis_sync_mbl_addr9 (
+    //                        // ap_clk_2 domain
+    //                        .s_axis_aresetn(ap_rst_n_2),
+    //                        .s_axis_aclk(ap_clk_2),
+    //                        .s_axis_tvalid(int_axis_mbl_addr9_tvalid),
+    //                        .s_axis_tready(int_axis_mbl_addr9_tready),
+    //                        .s_axis_tdata(int_axis_mbl_addr9_tdata),
+    //                        // ap_clk domain
+    //                        .m_axis_aclk(ap_clk),
+    //                        .m_axis_aresetn(ap_rst_n),
+    //                        .m_axis_tvalid(axis_mbl_addr9_tvalid),
+    //                        .m_axis_tready(axis_mbl_addr9_tready),
+    //                        .m_axis_tdata(axis_mbl_addr9_tdata));
+
+    // axis_cdc_sync_mbl_addr
+    //   axis_sync_mbl_addr10 (
+    //                         // ap_clk_2 domain
+    //                         .s_axis_aresetn(ap_rst_n_2),
+    //                         .s_axis_aclk(ap_clk_2),
+    //                         .s_axis_tvalid(int_axis_mbl_addr10_tvalid),
+    //                         .s_axis_tready(int_axis_mbl_addr10_tready),
+    //                         .s_axis_tdata(int_axis_mbl_addr10_tdata),
+    //                         // ap_clk domain
+    //                         .m_axis_aclk(ap_clk),
+    //                         .m_axis_aresetn(ap_rst_n),
+    //                         .m_axis_tvalid(axis_mbl_addr10_tvalid),
+    //                         .m_axis_tready(axis_mbl_addr10_tready),
+    //                         .m_axis_tdata(axis_mbl_addr10_tdata));
+
+    // axis_cdc_sync_mbl_addr
+    //   axis_sync_mbl_addr11 (
+    //                         // ap_clk_2 domain
+    //                         .s_axis_aresetn(ap_rst_n_2),
+    //                         .s_axis_aclk(ap_clk_2),
+    //                         .s_axis_tvalid(int_axis_mbl_addr11_tvalid),
+    //                         .s_axis_tready(int_axis_mbl_addr11_tready),
+    //                         .s_axis_tdata(int_axis_mbl_addr11_tdata),
+    //                         // ap_clk domain
+    //                         .m_axis_aclk(ap_clk),
+    //                         .m_axis_aresetn(ap_rst_n),
+    //                         .m_axis_tvalid(axis_mbl_addr11_tvalid),
+    //                         .m_axis_tready(axis_mbl_addr11_tready),
+    //                         .m_axis_tdata(axis_mbl_addr11_tdata));
+
+    // axis_cdc_sync_mbl_addr
+    //   axis_sync_mbl_addr12 (
+    //                         // ap_clk_2 domain
+    //                         .s_axis_aresetn(ap_rst_n_2),
+    //                         .s_axis_aclk(ap_clk_2),
+    //                         .s_axis_tvalid(int_axis_mbl_addr12_tvalid),
+    //                         .s_axis_tready(int_axis_mbl_addr12_tready),
+    //                         .s_axis_tdata(int_axis_mbl_addr12_tdata),
+    //                         // ap_clk domain
+    //                         .m_axis_aclk(ap_clk),
+    //                         .m_axis_aresetn(ap_rst_n),
+    //                         .m_axis_tvalid(axis_mbl_addr12_tvalid),
+    //                         .m_axis_tready(axis_mbl_addr12_tready),
+    //                         .m_axis_tdata(axis_mbl_addr12_tdata));
+
+    // axis_cdc_sync_mbl_addr
+    //   axis_sync_mbl_addr13 (
+    //                         // ap_clk_2 domain
+    //                         .s_axis_aresetn(ap_rst_n_2),
+    //                         .s_axis_aclk(ap_clk_2),
+    //                         .s_axis_tvalid(int_axis_mbl_addr13_tvalid),
+    //                         .s_axis_tready(int_axis_mbl_addr13_tready),
+    //                         .s_axis_tdata(int_axis_mbl_addr13_tdata),
+    //                         // ap_clk domain
+    //                         .m_axis_aclk(ap_clk),
+    //                         .m_axis_aresetn(ap_rst_n),
+    //                         .m_axis_tvalid(axis_mbl_addr13_tvalid),
+    //                         .m_axis_tready(axis_mbl_addr13_tready),
+    //                         .m_axis_tdata(axis_mbl_addr13_tdata));
+
+    // axis_cdc_sync_mbl_addr
+    //   axis_sync_mbl_addr14 (
+    //                         // ap_clk_2 domain
+    //                         .s_axis_aresetn(ap_rst_n_2),
+    //                         .s_axis_aclk(ap_clk_2),
+    //                         .s_axis_tvalid(int_axis_mbl_addr14_tvalid),
+    //                         .s_axis_tready(int_axis_mbl_addr14_tready),
+    //                         .s_axis_tdata(int_axis_mbl_addr14_tdata),
+    //                         // ap_clk domain
+    //                         .m_axis_aclk(ap_clk),
+    //                         .m_axis_aresetn(ap_rst_n),
+    //                         .m_axis_tvalid(axis_mbl_addr14_tvalid),
+    //                         .m_axis_tready(axis_mbl_addr14_tready),
+    //                         .m_axis_tdata(axis_mbl_addr14_tdata));
+
+    // axis_cdc_sync_mbl_addr
+    //   axis_sync_mbl_addr15 (
+    //                         // ap_clk_2 domain
+    //                         .s_axis_aresetn(ap_rst_n_2),
+    //                         .s_axis_aclk(ap_clk_2),
+    //                         .s_axis_tvalid(int_axis_mbl_addr15_tvalid),
+    //                         .s_axis_tready(int_axis_mbl_addr15_tready),
+    //                         .s_axis_tdata(int_axis_mbl_addr15_tdata),
+    //                         // ap_clk domain
+    //                         .m_axis_aclk(ap_clk),
+    //                         .m_axis_aresetn(ap_rst_n),
+    //                         .m_axis_tvalid(axis_mbl_addr15_tvalid),
+    //                         .m_axis_tready(axis_mbl_addr15_tready),
+    //                         .m_axis_tdata(axis_mbl_addr15_tdata));
+
     axis_cdc_sync_mbl_data
       axis_sync_mbl_data0 (
                            // ap_clk domain
@@ -523,125 +884,215 @@ module KrnlMain
                            .m_axis_tready(int_axis_mbl_data3_tready),
                            .m_axis_tdata(int_axis_mbl_data3_tdata));
 
-    axis_cdc_sync_dout
-      axis_sync_dout0 (
-                       // ap_clk_2 domain
-                       .s_axis_aresetn(ap_rst_n_2),
-                       .s_axis_aclk(ap_clk_2),
-                       .s_axis_tvalid(int_axis_dout0_tvalid),
-                       .s_axis_tready(int_axis_dout0_tready),
-                       .s_axis_tdata(int_axis_dout0_tdata),
-                       // ap_clk domain
-                       .m_axis_aclk(ap_clk),
-                       .m_axis_aresetn(ap_rst_n),
-                       .m_axis_tvalid(axis_dout0_tvalid),
-                       .m_axis_tready(axis_dout0_tready),
-                       .m_axis_tdata(axis_dout0_tdata));
+    // axis_cdc_sync_mbl_data
+    //   axis_sync_mbl_data4 (
+    //                        // ap_clk domain
+    //                        .s_axis_aresetn(ap_rst_n),
+    //                        .s_axis_aclk(ap_clk),
+    //                        .s_axis_tvalid(axis_mbl_data4_tvalid),
+    //                        .s_axis_tready(axis_mbl_data4_tready),
+    //                        .s_axis_tdata(axis_mbl_data4_tdata),
+    //                        // ap_clk_2 domain
+    //                        .m_axis_aclk(ap_clk_2),
+    //                        .m_axis_aresetn(ap_rst_n_2),
+    //                        .m_axis_tvalid(int_axis_mbl_data4_tvalid),
+    //                        .m_axis_tready(int_axis_mbl_data4_tready),
+    //                        .m_axis_tdata(int_axis_mbl_data4_tdata));
 
-    axis_cdc_sync_dout
-      axis_sync_dout1 (
-                       // ap_clk_2 domain
-                       .s_axis_aresetn(ap_rst_n_2),
-                       .s_axis_aclk(ap_clk_2),
-                       .s_axis_tvalid(int_axis_dout1_tvalid),
-                       .s_axis_tready(int_axis_dout1_tready),
-                       .s_axis_tdata(int_axis_dout1_tdata),
-                       // ap_clk domain
-                       .m_axis_aclk(ap_clk),
-                       .m_axis_aresetn(ap_rst_n),
-                       .m_axis_tvalid(axis_dout1_tvalid),
-                       .m_axis_tready(axis_dout1_tready),
-                       .m_axis_tdata(axis_dout1_tdata));
+    // axis_cdc_sync_mbl_data
+    //   axis_sync_mbl_data5 (
+    //                        // ap_clk domain
+    //                        .s_axis_aresetn(ap_rst_n),
+    //                        .s_axis_aclk(ap_clk),
+    //                        .s_axis_tvalid(axis_mbl_data5_tvalid),
+    //                        .s_axis_tready(axis_mbl_data5_tready),
+    //                        .s_axis_tdata(axis_mbl_data5_tdata),
+    //                        // ap_clk_2 domain
+    //                        .m_axis_aclk(ap_clk_2),
+    //                        .m_axis_aresetn(ap_rst_n_2),
+    //                        .m_axis_tvalid(int_axis_mbl_data5_tvalid),
+    //                        .m_axis_tready(int_axis_mbl_data5_tready),
+    //                        .m_axis_tdata(int_axis_mbl_data5_tdata));
 
-    axis_cdc_sync_dout
-      axis_sync_dout2 (
-                       // ap_clk_2 domain
-                       .s_axis_aresetn(ap_rst_n_2),
-                       .s_axis_aclk(ap_clk_2),
-                       .s_axis_tvalid(int_axis_dout2_tvalid),
-                       .s_axis_tready(int_axis_dout2_tready),
-                       .s_axis_tdata(int_axis_dout2_tdata),
-                       // ap_clk domain
-                       .m_axis_aclk(ap_clk),
-                       .m_axis_aresetn(ap_rst_n),
-                       .m_axis_tvalid(axis_dout2_tvalid),
-                       .m_axis_tready(axis_dout2_tready),
-                       .m_axis_tdata(axis_dout2_tdata));
+    // axis_cdc_sync_mbl_data
+    //   axis_sync_mbl_data6 (
+    //                        // ap_clk domain
+    //                        .s_axis_aresetn(ap_rst_n),
+    //                        .s_axis_aclk(ap_clk),
+    //                        .s_axis_tvalid(axis_mbl_data6_tvalid),
+    //                        .s_axis_tready(axis_mbl_data6_tready),
+    //                        .s_axis_tdata(axis_mbl_data6_tdata),
+    //                        // ap_clk_2 domain
+    //                        .m_axis_aclk(ap_clk_2),
+    //                        .m_axis_aresetn(ap_rst_n_2),
+    //                        .m_axis_tvalid(int_axis_mbl_data6_tvalid),
+    //                        .m_axis_tready(int_axis_mbl_data6_tready),
+    //                        .m_axis_tdata(int_axis_mbl_data6_tdata));
 
-    axis_cdc_sync_dout
-      axis_sync_dout3 (
-                       // ap_clk_2 domain
-                       .s_axis_aresetn(ap_rst_n_2),
-                       .s_axis_aclk(ap_clk_2),
-                       .s_axis_tvalid(int_axis_dout3_tvalid),
-                       .s_axis_tready(int_axis_dout3_tready),
-                       .s_axis_tdata(int_axis_dout3_tdata),
-                       // ap_clk domain
-                       .m_axis_aclk(ap_clk),
-                       .m_axis_aresetn(ap_rst_n),
-                       .m_axis_tvalid(axis_dout3_tvalid),
-                       .m_axis_tready(axis_dout3_tready),
-                       .m_axis_tdata(axis_dout3_tdata));
+    // axis_cdc_sync_mbl_data
+    //   axis_sync_mbl_data7 (
+    //                        // ap_clk domain
+    //                        .s_axis_aresetn(ap_rst_n),
+    //                        .s_axis_aclk(ap_clk),
+    //                        .s_axis_tvalid(axis_mbl_data7_tvalid),
+    //                        .s_axis_tready(axis_mbl_data7_tready),
+    //                        .s_axis_tdata(axis_mbl_data7_tdata),
+    //                        // ap_clk_2 domain
+    //                        .m_axis_aclk(ap_clk_2),
+    //                        .m_axis_aresetn(ap_rst_n_2),
+    //                        .m_axis_tvalid(int_axis_mbl_data7_tvalid),
+    //                        .m_axis_tready(int_axis_mbl_data7_tready),
+    //                        .m_axis_tdata(int_axis_mbl_data7_tdata));
 
-    axis_cdc_sync_dout
-      axis_sync_dout4 (
-                       // ap_clk_2 domain
-                       .s_axis_aresetn(ap_rst_n_2),
-                       .s_axis_aclk(ap_clk_2),
-                       .s_axis_tvalid(int_axis_dout4_tvalid),
-                       .s_axis_tready(int_axis_dout4_tready),
-                       .s_axis_tdata(int_axis_dout4_tdata),
-                       // ap_clk domain
-                       .m_axis_aclk(ap_clk),
-                       .m_axis_aresetn(ap_rst_n),
-                       .m_axis_tvalid(axis_dout4_tvalid),
-                       .m_axis_tready(axis_dout4_tready),
-                       .m_axis_tdata(axis_dout4_tdata));
+    // axis_cdc_sync_mbl_data
+    //   axis_sync_mbl_data8 (
+    //                        // ap_clk domain
+    //                        .s_axis_aresetn(ap_rst_n),
+    //                        .s_axis_aclk(ap_clk),
+    //                        .s_axis_tvalid(axis_mbl_data8_tvalid),
+    //                        .s_axis_tready(axis_mbl_data8_tready),
+    //                        .s_axis_tdata(axis_mbl_data8_tdata),
+    //                        // ap_clk_2 domain
+    //                        .m_axis_aclk(ap_clk_2),
+    //                        .m_axis_aresetn(ap_rst_n_2),
+    //                        .m_axis_tvalid(int_axis_mbl_data8_tvalid),
+    //                        .m_axis_tready(int_axis_mbl_data8_tready),
+    //                        .m_axis_tdata(int_axis_mbl_data8_tdata));
 
-    axis_cdc_sync_dout
-      axis_sync_dout5 (
-                       // ap_clk_2 domain
-                       .s_axis_aresetn(ap_rst_n_2),
-                       .s_axis_aclk(ap_clk_2),
-                       .s_axis_tvalid(int_axis_dout5_tvalid),
-                       .s_axis_tready(int_axis_dout5_tready),
-                       .s_axis_tdata(int_axis_dout5_tdata),
-                       // ap_clk domain
-                       .m_axis_aclk(ap_clk),
-                       .m_axis_aresetn(ap_rst_n),
-                       .m_axis_tvalid(axis_dout5_tvalid),
-                       .m_axis_tready(axis_dout5_tready),
-                       .m_axis_tdata(axis_dout5_tdata));
+    // axis_cdc_sync_mbl_data
+    //   axis_sync_mbl_data9 (
+    //                        // ap_clk domain
+    //                        .s_axis_aresetn(ap_rst_n),
+    //                        .s_axis_aclk(ap_clk),
+    //                        .s_axis_tvalid(axis_mbl_data9_tvalid),
+    //                        .s_axis_tready(axis_mbl_data9_tready),
+    //                        .s_axis_tdata(axis_mbl_data9_tdata),
+    //                        // ap_clk_2 domain
+    //                        .m_axis_aclk(ap_clk_2),
+    //                        .m_axis_aresetn(ap_rst_n_2),
+    //                        .m_axis_tvalid(int_axis_mbl_data9_tvalid),
+    //                        .m_axis_tready(int_axis_mbl_data9_tready),
+    //                        .m_axis_tdata(int_axis_mbl_data9_tdata));
 
-    axis_cdc_sync_dout
-      axis_sync_dout6 (
-                       // ap_clk_2 domain
-                       .s_axis_aresetn(ap_rst_n_2),
-                       .s_axis_aclk(ap_clk_2),
-                       .s_axis_tvalid(int_axis_dout6_tvalid),
-                       .s_axis_tready(int_axis_dout6_tready),
-                       .s_axis_tdata(int_axis_dout6_tdata),
-                       // ap_clk domain
-                       .m_axis_aclk(ap_clk),
-                       .m_axis_aresetn(ap_rst_n),
-                       .m_axis_tvalid(axis_dout6_tvalid),
-                       .m_axis_tready(axis_dout6_tready),
-                       .m_axis_tdata(axis_dout6_tdata));
+    // axis_cdc_sync_mbl_data
+    //   axis_sync_mbl_data10 (
+    //                         // ap_clk domain
+    //                         .s_axis_aresetn(ap_rst_n),
+    //                         .s_axis_aclk(ap_clk),
+    //                         .s_axis_tvalid(axis_mbl_data10_tvalid),
+    //                         .s_axis_tready(axis_mbl_data10_tready),
+    //                         .s_axis_tdata(axis_mbl_data10_tdata),
+    //                         // ap_clk_2 domain
+    //                         .m_axis_aclk(ap_clk_2),
+    //                         .m_axis_aresetn(ap_rst_n_2),
+    //                         .m_axis_tvalid(int_axis_mbl_data10_tvalid),
+    //                         .m_axis_tready(int_axis_mbl_data10_tready),
+    //                         .m_axis_tdata(int_axis_mbl_data10_tdata));
 
-    axis_cdc_sync_dout
-      axis_sync_dout7 (
+    // axis_cdc_sync_mbl_data
+    //   axis_sync_mbl_data11 (
+    //                         // ap_clk domain
+    //                         .s_axis_aresetn(ap_rst_n),
+    //                         .s_axis_aclk(ap_clk),
+    //                         .s_axis_tvalid(axis_mbl_data11_tvalid),
+    //                         .s_axis_tready(axis_mbl_data11_tready),
+    //                         .s_axis_tdata(axis_mbl_data11_tdata),
+    //                         // ap_clk_2 domain
+    //                         .m_axis_aclk(ap_clk_2),
+    //                         .m_axis_aresetn(ap_rst_n_2),
+    //                         .m_axis_tvalid(int_axis_mbl_data11_tvalid),
+    //                         .m_axis_tready(int_axis_mbl_data11_tready),
+    //                         .m_axis_tdata(int_axis_mbl_data11_tdata));
+
+    // axis_cdc_sync_mbl_data
+    //   axis_sync_mbl_data12 (
+    //                         // ap_clk domain
+    //                         .s_axis_aresetn(ap_rst_n),
+    //                         .s_axis_aclk(ap_clk),
+    //                         .s_axis_tvalid(axis_mbl_data12_tvalid),
+    //                         .s_axis_tready(axis_mbl_data12_tready),
+    //                         .s_axis_tdata(axis_mbl_data12_tdata),
+    //                         // ap_clk_2 domain
+    //                         .m_axis_aclk(ap_clk_2),
+    //                         .m_axis_aresetn(ap_rst_n_2),
+    //                         .m_axis_tvalid(int_axis_mbl_data12_tvalid),
+    //                         .m_axis_tready(int_axis_mbl_data12_tready),
+    //                         .m_axis_tdata(int_axis_mbl_data12_tdata));
+
+    // axis_cdc_sync_mbl_data
+    //   axis_sync_mbl_data13 (
+    //                         // ap_clk domain
+    //                         .s_axis_aresetn(ap_rst_n),
+    //                         .s_axis_aclk(ap_clk),
+    //                         .s_axis_tvalid(axis_mbl_data13_tvalid),
+    //                         .s_axis_tready(axis_mbl_data13_tready),
+    //                         .s_axis_tdata(axis_mbl_data13_tdata),
+    //                         // ap_clk_2 domain
+    //                         .m_axis_aclk(ap_clk_2),
+    //                         .m_axis_aresetn(ap_rst_n_2),
+    //                         .m_axis_tvalid(int_axis_mbl_data13_tvalid),
+    //                         .m_axis_tready(int_axis_mbl_data13_tready),
+    //                         .m_axis_tdata(int_axis_mbl_data13_tdata));
+
+    // axis_cdc_sync_mbl_data
+    //   axis_sync_mbl_data14 (
+    //                         // ap_clk domain
+    //                         .s_axis_aresetn(ap_rst_n),
+    //                         .s_axis_aclk(ap_clk),
+    //                         .s_axis_tvalid(axis_mbl_data14_tvalid),
+    //                         .s_axis_tready(axis_mbl_data14_tready),
+    //                         .s_axis_tdata(axis_mbl_data14_tdata),
+    //                         // ap_clk_2 domain
+    //                         .m_axis_aclk(ap_clk_2),
+    //                         .m_axis_aresetn(ap_rst_n_2),
+    //                         .m_axis_tvalid(int_axis_mbl_data14_tvalid),
+    //                         .m_axis_tready(int_axis_mbl_data14_tready),
+    //                         .m_axis_tdata(int_axis_mbl_data14_tdata));
+
+    // axis_cdc_sync_mbl_data
+    //   axis_sync_mbl_data15 (
+    //                         // ap_clk domain
+    //                         .s_axis_aresetn(ap_rst_n),
+    //                         .s_axis_aclk(ap_clk),
+    //                         .s_axis_tvalid(axis_mbl_data15_tvalid),
+    //                         .s_axis_tready(axis_mbl_data15_tready),
+    //                         .s_axis_tdata(axis_mbl_data15_tdata),
+    //                         // ap_clk_2 domain
+    //                         .m_axis_aclk(ap_clk_2),
+    //                         .m_axis_aresetn(ap_rst_n_2),
+    //                         .m_axis_tvalid(int_axis_mbl_data15_tvalid),
+    //                         .m_axis_tready(int_axis_mbl_data15_tready),
+    //                         .m_axis_tdata(int_axis_mbl_data15_tdata));
+
+    axis_cdc_sync_mc_rptr
+      axis_sync_mc_rptr (
+                         // ap_clk_2 domain
+                         .s_axis_aresetn(ap_rst_n_2),
+                         .s_axis_aclk(ap_clk_2),
+                         .s_axis_tvalid(int_axis_mc_rptr_tvalid),
+                         .s_axis_tready(int_axis_mc_rptr_tready),
+                         .s_axis_tdata(int_axis_mc_rptr_tdata),
+                         // ap_clk domain
+                         .m_axis_aclk(ap_clk),
+                         .m_axis_aresetn(ap_rst_n),
+                         .m_axis_tvalid(axis_mc_rptr_tvalid),
+                         .m_axis_tready(axis_mc_rptr_tready),
+                         .m_axis_tdata(axis_mc_rptr_tdata));
+
+    axis_cdc_sync_mc_cv
+      axis_sync_mc_cv (
                        // ap_clk_2 domain
                        .s_axis_aresetn(ap_rst_n_2),
                        .s_axis_aclk(ap_clk_2),
-                       .s_axis_tvalid(int_axis_dout7_tvalid),
-                       .s_axis_tready(int_axis_dout7_tready),
-                       .s_axis_tdata(int_axis_dout7_tdata),
+                       .s_axis_tvalid(int_axis_mc_cv_tvalid),
+                       .s_axis_tready(int_axis_mc_cv_tready),
+                       .s_axis_tdata(int_axis_mc_cv_tdata),
                        // ap_clk domain
                        .m_axis_aclk(ap_clk),
                        .m_axis_aresetn(ap_rst_n),
-                       .m_axis_tvalid(axis_dout7_tvalid),
-                       .m_axis_tready(axis_dout7_tready),
-                       .m_axis_tdata(axis_dout7_tdata));
+                       .m_axis_tvalid(axis_mc_cv_tvalid),
+                       .m_axis_tready(axis_mc_cv_tready),
+                       .m_axis_tdata(axis_mc_cv_tdata));
 
 
     ////// synchronize AXI lite signals
@@ -759,6 +1210,54 @@ module KrnlMain
     assign int_axis_mbl_addr3_tdata = axis_if_mbl_addr[3].tdata;
     assign axis_if_mbl_addr[3].tready = int_axis_mbl_addr3_tready;
 
+    // assign int_axis_mbl_addr4_tvalid = axis_if_mbl_addr[4].tvalid;
+    // assign int_axis_mbl_addr4_tdata = axis_if_mbl_addr[4].tdata;
+    // assign axis_if_mbl_addr[4].tready = int_axis_mbl_addr4_tready;
+
+    // assign int_axis_mbl_addr5_tvalid = axis_if_mbl_addr[5].tvalid;
+    // assign int_axis_mbl_addr5_tdata = axis_if_mbl_addr[5].tdata;
+    // assign axis_if_mbl_addr[5].tready = int_axis_mbl_addr5_tready;
+
+    // assign int_axis_mbl_addr6_tvalid = axis_if_mbl_addr[6].tvalid;
+    // assign int_axis_mbl_addr6_tdata = axis_if_mbl_addr[6].tdata;
+    // assign axis_if_mbl_addr[6].tready = int_axis_mbl_addr6_tready;
+
+    // assign int_axis_mbl_addr7_tvalid = axis_if_mbl_addr[7].tvalid;
+    // assign int_axis_mbl_addr7_tdata = axis_if_mbl_addr[7].tdata;
+    // assign axis_if_mbl_addr[7].tready = int_axis_mbl_addr7_tready;
+
+    // assign int_axis_mbl_addr8_tvalid = axis_if_mbl_addr[8].tvalid;
+    // assign int_axis_mbl_addr8_tdata = axis_if_mbl_addr[8].tdata;
+    // assign axis_if_mbl_addr[8].tready = int_axis_mbl_addr8_tready;
+
+    // assign int_axis_mbl_addr9_tvalid = axis_if_mbl_addr[9].tvalid;
+    // assign int_axis_mbl_addr9_tdata = axis_if_mbl_addr[9].tdata;
+    // assign axis_if_mbl_addr[9].tready = int_axis_mbl_addr9_tready;
+
+    // assign int_axis_mbl_addr10_tvalid = axis_if_mbl_addr[10].tvalid;
+    // assign int_axis_mbl_addr10_tdata = axis_if_mbl_addr[10].tdata;
+    // assign axis_if_mbl_addr[10].tready = int_axis_mbl_addr10_tready;
+
+    // assign int_axis_mbl_addr11_tvalid = axis_if_mbl_addr[11].tvalid;
+    // assign int_axis_mbl_addr11_tdata = axis_if_mbl_addr[11].tdata;
+    // assign axis_if_mbl_addr[11].tready = int_axis_mbl_addr11_tready;
+
+    // assign int_axis_mbl_addr12_tvalid = axis_if_mbl_addr[12].tvalid;
+    // assign int_axis_mbl_addr12_tdata = axis_if_mbl_addr[12].tdata;
+    // assign axis_if_mbl_addr[12].tready = int_axis_mbl_addr12_tready;
+
+    // assign int_axis_mbl_addr13_tvalid = axis_if_mbl_addr[13].tvalid;
+    // assign int_axis_mbl_addr13_tdata = axis_if_mbl_addr[13].tdata;
+    // assign axis_if_mbl_addr[13].tready = int_axis_mbl_addr13_tready;
+
+    // assign int_axis_mbl_addr14_tvalid = axis_if_mbl_addr[14].tvalid;
+    // assign int_axis_mbl_addr14_tdata = axis_if_mbl_addr[14].tdata;
+    // assign axis_if_mbl_addr[14].tready = int_axis_mbl_addr14_tready;
+
+    // assign int_axis_mbl_addr15_tvalid = axis_if_mbl_addr[15].tvalid;
+    // assign int_axis_mbl_addr15_tdata = axis_if_mbl_addr[15].tdata;
+    // assign axis_if_mbl_addr[15].tready = int_axis_mbl_addr15_tready;
+
     assign axis_if_mbl_data[0].tvalid = int_axis_mbl_data0_tvalid;
     assign axis_if_mbl_data[0].tdata = int_axis_mbl_data0_tdata;
     assign int_axis_mbl_data0_tready = axis_if_mbl_data[0].tready;
@@ -775,37 +1274,62 @@ module KrnlMain
     assign axis_if_mbl_data[3].tdata = int_axis_mbl_data3_tdata;
     assign int_axis_mbl_data3_tready = axis_if_mbl_data[3].tready;
 
-    assign int_axis_dout0_tvalid = axis_if_dout[0].tvalid;
-    assign int_axis_dout0_tdata = axis_if_dout[0].tdata;
-    assign axis_if_dout[0].tready = int_axis_dout0_tready;
+    // assign axis_if_mbl_data[4].tvalid = int_axis_mbl_data4_tvalid;
+    // assign axis_if_mbl_data[4].tdata = int_axis_mbl_data4_tdata;
+    // assign int_axis_mbl_data4_tready = axis_if_mbl_data[4].tready;
 
-    assign int_axis_dout1_tvalid = axis_if_dout[1].tvalid;
-    assign int_axis_dout1_tdata = axis_if_dout[1].tdata;
-    assign axis_if_dout[1].tready = int_axis_dout1_tready;
+    // assign axis_if_mbl_data[5].tvalid = int_axis_mbl_data5_tvalid;
+    // assign axis_if_mbl_data[5].tdata = int_axis_mbl_data5_tdata;
+    // assign int_axis_mbl_data5_tready = axis_if_mbl_data[5].tready;
 
-    assign int_axis_dout2_tvalid = axis_if_dout[2].tvalid;
-    assign int_axis_dout2_tdata = axis_if_dout[2].tdata;
-    assign axis_if_dout[2].tready = int_axis_dout2_tready;
+    // assign axis_if_mbl_data[6].tvalid = int_axis_mbl_data6_tvalid;
+    // assign axis_if_mbl_data[6].tdata = int_axis_mbl_data6_tdata;
+    // assign int_axis_mbl_data6_tready = axis_if_mbl_data[6].tready;
 
-    assign int_axis_dout3_tvalid = axis_if_dout[3].tvalid;
-    assign int_axis_dout3_tdata = axis_if_dout[3].tdata;
-    assign axis_if_dout[3].tready = int_axis_dout3_tready;
+    // assign axis_if_mbl_data[7].tvalid = int_axis_mbl_data7_tvalid;
+    // assign axis_if_mbl_data[7].tdata = int_axis_mbl_data7_tdata;
+    // assign int_axis_mbl_data7_tready = axis_if_mbl_data[7].tready;
 
-    assign int_axis_dout4_tvalid = axis_if_dout[4].tvalid;
-    assign int_axis_dout4_tdata = axis_if_dout[4].tdata;
-    assign axis_if_dout[4].tready = int_axis_dout4_tready;
+    // assign axis_if_mbl_data[8].tvalid = int_axis_mbl_data8_tvalid;
+    // assign axis_if_mbl_data[8].tdata = int_axis_mbl_data8_tdata;
+    // assign int_axis_mbl_data8_tready = axis_if_mbl_data[8].tready;
 
-    assign int_axis_dout5_tvalid = axis_if_dout[5].tvalid;
-    assign int_axis_dout5_tdata = axis_if_dout[5].tdata;
-    assign axis_if_dout[5].tready = int_axis_dout5_tready;
+    // assign axis_if_mbl_data[9].tvalid = int_axis_mbl_data9_tvalid;
+    // assign axis_if_mbl_data[9].tdata = int_axis_mbl_data9_tdata;
+    // assign int_axis_mbl_data9_tready = axis_if_mbl_data[9].tready;
 
-    assign int_axis_dout6_tvalid = axis_if_dout[6].tvalid;
-    assign int_axis_dout6_tdata = axis_if_dout[6].tdata;
-    assign axis_if_dout[6].tready = int_axis_dout6_tready;
+    // assign axis_if_mbl_data[10].tvalid = int_axis_mbl_data10_tvalid;
+    // assign axis_if_mbl_data[10].tdata = int_axis_mbl_data10_tdata;
+    // assign int_axis_mbl_data10_tready = axis_if_mbl_data[10].tready;
 
-    assign int_axis_dout7_tvalid = axis_if_dout[7].tvalid;
-    assign int_axis_dout7_tdata = axis_if_dout[7].tdata;
-    assign axis_if_dout[7].tready = int_axis_dout7_tready;
+    // assign axis_if_mbl_data[11].tvalid = int_axis_mbl_data11_tvalid;
+    // assign axis_if_mbl_data[11].tdata = int_axis_mbl_data11_tdata;
+    // assign int_axis_mbl_data11_tready = axis_if_mbl_data[11].tready;
+
+    // assign axis_if_mbl_data[12].tvalid = int_axis_mbl_data12_tvalid;
+    // assign axis_if_mbl_data[12].tdata = int_axis_mbl_data12_tdata;
+    // assign int_axis_mbl_data12_tready = axis_if_mbl_data[12].tready;
+
+    // assign axis_if_mbl_data[13].tvalid = int_axis_mbl_data13_tvalid;
+    // assign axis_if_mbl_data[13].tdata = int_axis_mbl_data13_tdata;
+    // assign int_axis_mbl_data13_tready = axis_if_mbl_data[13].tready;
+
+    // assign axis_if_mbl_data[14].tvalid = int_axis_mbl_data14_tvalid;
+    // assign axis_if_mbl_data[14].tdata = int_axis_mbl_data14_tdata;
+    // assign int_axis_mbl_data14_tready = axis_if_mbl_data[14].tready;
+
+    // assign axis_if_mbl_data[15].tvalid = int_axis_mbl_data15_tvalid;
+    // assign axis_if_mbl_data[15].tdata = int_axis_mbl_data15_tdata;
+    // assign int_axis_mbl_data15_tready = axis_if_mbl_data[15].tready;
+
+    assign int_axis_mc_rptr_tvalid = axis_if_mc_rptr.tvalid;
+    assign int_axis_mc_rptr_tdata = axis_if_mc_rptr.tdata;
+    assign axis_if_mc_rptr.tready = int_axis_mc_rptr_tready;
+
+    assign int_axis_mc_cv_tvalid = axis_if_mc_cv.tvalid;
+    assign int_axis_mc_cv_tdata = axis_if_mc_cv.tdata;
+    assign axis_if_mc_cv.tready = int_axis_mc_cv_tready;
+
 
     MainWrapper #(
                   .HBM_DATA_WIDTH(HBM_DATA_WIDTH),
@@ -862,6 +1386,15 @@ module KrnlMain
                   .axis_if_mal_cv_info(axis_if_mal_cv_info),
                   .axis_if_mbl_addr(axis_if_mbl_addr),
                   .axis_if_mbl_data(axis_if_mbl_data),
-                  .axis_if_dout(axis_if_dout));
+                  .axis_if_mc_rptr(axis_if_mc_rptr),
+                  .axis_if_mc_cv(axis_if_mc_cv));
+
+
+    initial begin
+        $dumpfile("waveform.vcd");
+        // dump all variables in the current testbench module
+        //      and in all other modules instantiated by it
+        $dumpvars;
+    end
 
 endmodule

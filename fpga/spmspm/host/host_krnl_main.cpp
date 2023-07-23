@@ -1,6 +1,6 @@
-#define DEVICE_ID       0
-#define MC_SIZE_MAX     2048
-#define AXIS_DOUT_WIDTH 512
+#define DEVICE_ID        0
+#define MC_RPTR_SIZE_MAX 32768 // 2^15
+#define MC_CV_SIZE_MAX   131072 // 2^17
 
 
 #include "experimental/xrt_kernel.h"
@@ -22,8 +22,6 @@ int main(int argc, char *argv[]) {
     std::vector<spm::SparseMatrix> mb;
     std::vector<std::vector<uint8_t>> mb_rptr_bin;
     std::vector<std::vector<uint8_t>> mb_cv_bin;
-
-    int mc_hbm_channels = MCS_N_HBM_CHANNELS;
     
 
     // load matrix A
@@ -51,7 +49,7 @@ int main(int argc, char *argv[]) {
     xrt::device device = xrt::device(DEVICE_ID);
     xrt::uuid xclbin_uuid = device.load_xclbin(xclbin_file);
 
-    
+
     // create kernel objects
     std::cout << "create kernels\n";
     xrt::kernel kernel_krnl_main = xrt::kernel(device, xclbin_uuid, "krnl_main",
@@ -67,13 +65,10 @@ int main(int argc, char *argv[]) {
         kernel_matrix_b[i] = xrt::kernel(device, xclbin_uuid, mb_krnl_name,
                                          xrt::kernel::cu_access_mode::exclusive);
     }
-    std::vector<xrt::kernel> kernel_matrix_c;
-    kernel_matrix_c.resize(mc_hbm_channels);
-    for (int i = 0; i < mc_hbm_channels; i++) {
-        std::string mc_krnl_name = "matrix_c:{matrix_c_" + std::to_string(i+1) + "}";
-        kernel_matrix_c[i] = xrt::kernel(device, xclbin_uuid, mc_krnl_name,
-                                         xrt::kernel::cu_access_mode::exclusive);
-    }
+    xrt::kernel kernel_matrix_c_rptr = xrt::kernel(device, xclbin_uuid, "matrix_c_rptr",
+                                                   xrt::kernel::cu_access_mode::exclusive);
+    xrt::kernel kernel_matrix_c_cv = xrt::kernel(device, xclbin_uuid, "matrix_c_cv",
+                                                 xrt::kernel::cu_access_mode::exclusive);
 
 
     // get memory bank groups
@@ -87,11 +82,8 @@ int main(int argc, char *argv[]) {
         bank_grp_mb_rptr[i] = kernel_matrix_b[i].group_id(2);
         bank_grp_mb_cv[i] = kernel_matrix_b[i].group_id(3);
     }
-    std::vector<xrtMemoryGroup> bank_grp_mc;
-    bank_grp_mc.resize(mc_hbm_channels);
-    for (int i = 0; i < mc_hbm_channels; i++) {
-        bank_grp_mc[i] = kernel_matrix_c[i].group_id(1);
-    }
+    xrtMemoryGroup bank_grp_mc_rptr = kernel_matrix_c_rptr.group_id(1);
+    xrtMemoryGroup bank_grp_mc_cv = kernel_matrix_c_cv.group_id(1);
 
 
     // create device buffer objects
@@ -108,11 +100,8 @@ int main(int argc, char *argv[]) {
         buffer_mb_rptr[i] = xrt::bo(device, mb_rptr_bin[i].size(), xrt::bo::flags::normal, bank_grp_mb_rptr[i]);
         buffer_mb_cv[i] = xrt::bo(device, mb_cv_bin[i].size(), xrt::bo::flags::normal, bank_grp_mb_cv[i]);
     }
-    std::vector<xrt::bo> buffer_mc;
-    buffer_mc.resize(mc_hbm_channels);
-    for (int i = 0; i < mc_hbm_channels; i++) {
-        buffer_mc[i] = xrt::bo(device, MC_SIZE_MAX, xrt::bo::flags::normal, bank_grp_mc[i]);
-    }
+    xrt::bo buffer_mc_rptr = xrt::bo(device, MC_RPTR_SIZE_MAX, xrt::bo::flags::normal, bank_grp_mc_rptr);
+    xrt::bo buffer_mc_cv = xrt::bo(device, MC_CV_SIZE_MAX, xrt::bo::flags::normal, bank_grp_mc_cv);
 
 
     // create kernel runner instances
@@ -124,11 +113,8 @@ int main(int argc, char *argv[]) {
     // for (int i = 0; i < mb_hbm_channels; i++) {
     //     run_mb[i] = xrt::run(kernel_matrix_b[i]);
     // }
-    std::vector<xrt::run> run_mc;
-    run_mc.resize(mc_hbm_channels);
-    for (int i = 0; i < mc_hbm_channels; i++) {
-        run_mc[i] = xrt::run(kernel_matrix_c[i]);
-    }
+    xrt::run run_mc_rptr(kernel_matrix_c_rptr);
+    xrt::run run_mc_cv(kernel_matrix_c_cv);
 
 
     // write data into device buffers
@@ -155,16 +141,14 @@ int main(int argc, char *argv[]) {
     //     run_mb[i].set_arg(2, buffer_mb_rptr[i]);
     //     run_mb[i].set_arg(3, buffer_mb_cv[i]);
     // }
-    for (int i = 0; i < mc_hbm_channels; i++) {
-        run_mc[i].set_arg(1, buffer_mc[i]);
-    }
+    run_mc_rptr.set_arg(1, buffer_mc_rptr);
+    run_mc_cv.set_arg(1, buffer_mc_cv);
 
 
     // kernel execution
     std::cout << "start kernels\n";
-    for (int i = 0; i < mc_hbm_channels; i++) {
-        run_mc[i].start();
-    }
+    run_mc_rptr.start();
+    run_mc_cv.start();
     // for (int i = 0; i < mb_hbm_channels; i++) {
     //     run_mb[i].start();
     // }
@@ -177,9 +161,8 @@ int main(int argc, char *argv[]) {
 
 
     std::cout << "waiting ... ";
-    for (int i = 0; i < mc_hbm_channels; i++) {
-        run_mc[i].wait();
-    }
+    run_mc_rptr.wait();
+    run_mc_cv.wait();
     std::cout << "done\n";
 
     run_mb_0.abort();
@@ -191,45 +174,14 @@ int main(int argc, char *argv[]) {
     // read data from device buffers
     std::cout << "transfer data from device buffers\n";
     std::cout << "---------------------------------\n";
-    for (int i = 0; i < mc_hbm_channels; i++) {
-        uint8_t *obuf;
-        obuf = new uint8_t[MC_SIZE_MAX];
-        buffer_mc[i].sync(XCL_BO_SYNC_BO_FROM_DEVICE);
-        buffer_mc[i].read(obuf);
-
-        uint8_t row[ROW_WIDTH/8];
-        uint8_t col[COL_WIDTH/8];
-        uint8_t val[VAL_WIDTH/8];
-        uint8_t valid_tail;
-        for (int j = 0; j < MC_SIZE_MAX; j++) {
-            int k = j % (AXIS_DOUT_WIDTH / 8);
-            if (k < (VAL_WIDTH/8)) {
-                val[k] = obuf[j];
-            } else if (k < ((VAL_WIDTH+COL_WIDTH)/8)) {
-                col[k-(VAL_WIDTH/8)] = obuf[j];
-            } else if (k < ((VAL_WIDTH+COL_WIDTH+ROW_WIDTH)/8)) {
-                row[k-((VAL_WIDTH+COL_WIDTH)/8)] = obuf[j];
-            } else if (k == ((VAL_WIDTH+COL_WIDTH+ROW_WIDTH)/8)) {
-                valid_tail = obuf[j];
-            } else if (k == ((AXIS_DOUT_WIDTH/8)-1)) {
-                int row_calc, col_calc, val_calc;
-                row_calc = 0;
-                for (int q = 0; q < (ROW_WIDTH/8); q++) {
-                    row_calc += (row[q] << (q * 8));
-                }
-                col_calc = 0;
-                for (int q = 0; q < (COL_WIDTH/8); q++) {
-                    col_calc += (col[q] << (q * 8));
-                }
-                val_calc = 0;
-                for (int q = 0; q < (VAL_WIDTH/8); q++) {
-                    val_calc += (val[q] << (q * 8));
-                }
-                std::cout << "way " << i << ": [" << valid_tail << "] "
-                          << row_calc << "," << col_calc << "," << val_calc << "\n";
-            }
-        }
-    }
+    uint8_t *obuf_rptr;
+    uint8_t *obuf_cv;
+    obuf_rptr = new uint8_t[MC_RPTR_SIZE_MAX];
+    obuf_cv = new uint8_t[MC_CV_SIZE_MAX];
+    buffer_mc_rptr.sync(XCL_BO_SYNC_BO_FROM_DEVICE);
+    buffer_mc_rptr.read(obuf_rptr);
+    buffer_mc_cv.sync(XCL_BO_SYNC_BO_FROM_DEVICE);
+    buffer_mc_cv.read(obuf_cv);
 
     exit(EXIT_SUCCESS);
 }

@@ -6,11 +6,15 @@
 #define ROW_WIDTH      32
 #define COL_WIDTH      32
 #define VAL_WIDTH      32
+#define CV_WIDTH       (COL_WIDTH + VAL_WIDTH)
 #define RPTR_BLK_SIZE  (HBM_DATA_WIDTH/RPTR_WIDTH)
-#define CV_BLK_SIZE    (HBM_DATA_WIDTH/(COL_WIDTH+VAL_WIDTH))
+#define CV_BLK_SIZE    (HBM_DATA_WIDTH/CV_WIDTH)
 
 #define MBL_N_HBM_CHANNELS 4
-#define MCS_N_HBM_CHANNELS 8
+
+#define MT_N_WAYS          8
+#define AXIS_MC_RPTR_WIDTH (MT_N_WAYS * RPTR_WIDTH)
+#define AXIS_MC_CV_WIDTH   (MT_N_WAYS * CV_WIDTH)
 
 #include <cassert>
 #include <iostream>

@@ -85,7 +85,42 @@ module MainWrapper
     parameter MT_MERGE_FIFO_LEN      = 4,
     parameter MT_I_CREDIT_WIDTH      = $clog2(MT_N_WAYS + 1),
     parameter MT_O_CREDIT_WIDTH      = $clog2(2 + 1),
-    parameter MT_CREDIT_COUNTER_MAX  = MT_N_WAYS * MT_MERGE_FIFO_LEN)
+    parameter MT_CREDIT_COUNTER_MAX  = MT_N_WAYS * MT_MERGE_FIFO_LEN,
+    ////// post-processing unit
+    parameter POSTP_VALUE_WIDTH               = VAL_WIDTH,
+    parameter POSTP_ROW_WIDTH                 = ROW_WIDTH,
+    parameter POSTP_COL_WIDTH                 = COL_WIDTH,
+    parameter POSTP_ISTAIL_WIDTH              = 1,
+    parameter POSTP_ISVALID_WIDTH             = 1,
+    parameter POSTP_STDATA_WIDTH              = MT_DATA_WIDTH,
+    //
+    parameter POSTP_MERGE_WAYS                = MT_N_WAYS,
+    parameter POSTP_FINAL_ELEM_WIDTH          = RPTR_WIDTH,
+    parameter POSTP_VALID_DATA_CNT_WIDTH      = $clog2(MT_N_WAYS + 1),
+    //
+    parameter POSTP_AL_FIFO_DEPTH             = 128,
+    parameter POSTP_AL_FIFO_CREDIT_WIDTH      = $clog2(MT_N_WAYS * POSTP_AL_FIFO_DEPTH + 1),
+    parameter POSTP_AL_N_LAYERS               = 2,
+    //
+    parameter POSTP_COO_FIFO_DEPTH            = MT_MERGE_FIFO_LEN * 1,
+    parameter POSTP_COO_DATA_WIDTH            = MT_DATA_WIDTH,
+    parameter POSTP_COO_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_COO_FIFO_DEPTH + 1),
+    //
+    parameter POSTP_PIPE_LINE_STAGES          = 4,
+    parameter POSTP_PIPE_LINE_STAGES2         = 4,
+    parameter POSTP_CAF_FIFO_DEPTH            = 32,
+    parameter POSTP_CAF_CREDIT_WIDTH          = $clog2(MT_N_WAYS * POSTP_CAF_FIFO_DEPTH + 1),
+    //
+    parameter POSTP_VALUE_INDEX_FIFO_DEPTH    = 8,
+    parameter POSTP_OMI_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_VALUE_INDEX_FIFO_DEPTH + 1),
+    //
+    parameter POSTP_POINTER_FIFO_DEPTH        = 8,
+    parameter POSTP_OMP_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_POINTER_FIFO_DEPTH + 1),
+    //
+    parameter POSTP_DRLI_DEPTH                = 8,
+    parameter POSTP_DRL_IN_FIFO_CREDIT_WIDTH  = $clog2(POSTP_DRLI_DEPTH + 1),
+    parameter POSTP_DRLO_DEPTH                = 8,
+    parameter POSTP_DRL_OUT_FIFO_CREDIT_WIDTH = $clog2(MT_N_WAYS * POSTP_DRLO_DEPTH + 1))
     (
      input  wire    clk,
      input  wire    i_rst,
@@ -94,7 +129,8 @@ module MainWrapper
      axis_if.SLAVE  axis_if_mal_cv_info,
      axis_if.MASTER axis_if_mbl_addr[MBL_N_HBM_CHANNELS],
      axis_if.SLAVE  axis_if_mbl_data[MBL_N_HBM_CHANNELS],
-     axis_if.MASTER axis_if_dout[MT_N_WAYS]);
+     axis_if.MASTER axis_if_mc_rptr,
+     axis_if.MASTER axis_if_mc_cv);
 
 
     wire [HBM_DATA_WIDTH-1 : 0]                    mal_row_pointers;
@@ -114,12 +150,12 @@ module MainWrapper
     wire [MBL_N_HBM_CHANNELS-1 : 0]                mbl_hbm_data_valid;
     wire [MBL_N_HBM_CHANNELS-1 : 0]                mbl_hbm_data_request;
 
-    wire [MT_N_WAYS*ROW_WIDTH-1 : 0]               mt_row;
-    wire [MT_N_WAYS*COL_WIDTH-1 : 0]               mt_col;
-    wire [MT_N_WAYS*VAL_WIDTH-1 : 0]               mt_val;
-    wire [MT_N_WAYS-1 : 0]                         mt_valid;
-    wire [MT_N_WAYS-1 : 0]                         mt_tail;
-    wire [MT_N_WAYS*MT_O_CREDIT_WIDTH-1 : 0]       mt_credit;
+    wire [MT_N_WAYS*RPTR_WIDTH-1 : 0]              mc_rptr_tdata;
+    wire                                           mc_rptr_tvalid;
+    wire                                           mc_rptr_tready;
+    wire [MT_N_WAYS*CV_WIDTH-1 : 0]                mc_cv_tdata;
+    wire                                           mc_cv_tvalid;
+    wire                                           mc_cv_tready;
 
     genvar genvar_i;
 
@@ -150,70 +186,13 @@ module MainWrapper
     endgenerate
 
 
-    generate
-        for (genvar_i = 0; genvar_i < MT_N_WAYS; genvar_i = genvar_i + 1) begin
-            localparam OFIFO_DATA_WIDTH = ROW_WIDTH + COL_WIDTH + VAL_WIDTH + 2;
-            localparam OFIFO_LEN        = 2 * MT_MERGE_FIFO_LEN;
-            localparam OFIFO_ADDR_WIDTH = $clog2(OFIFO_LEN);
+    assign axis_if_mc_rptr.tdata = mc_rptr_tdata;
+    assign axis_if_mc_rptr.tvalid = mc_rptr_tvalid;
+    assign mc_rptr_tready = axis_if_mc_rptr.tready;
 
-            wire                           ofifo_wen;
-            wire [OFIFO_DATA_WIDTH-1 : 0]  ofifo_din;
-            wire                           ofifo_ren;
-            wire [OFIFO_DATA_WIDTH-1 : 0]  ofifo_dout;
-            wire                           ofifo_empty;
-
-            wire                           ofifo_valid;
-
-            wire [OFIFO_DATA_WIDTH-1 : 0]  axis_dout_tdata;
-            wire                           axis_dout_tvalid;
-            wire                           axis_dout_tready;
-
-            reg  [MT_O_CREDIT_WIDTH-1 : 0] ofifo_credit;
-
-
-            assign axis_if_dout[genvar_i].tdata = axis_dout_tdata;
-            assign axis_if_dout[genvar_i].tvalid = axis_dout_tvalid;
-            assign axis_dout_tready = axis_if_dout[genvar_i].tready;
-
-
-            assign axis_dout_tdata = ofifo_dout;
-            assign axis_dout_tvalid = ofifo_valid;
-
-
-            assign ofifo_valid = !ofifo_empty;
-
-            assign ofifo_wen = mt_valid[genvar_i];
-            assign ofifo_din[MT_VALID_BIT] = mt_valid[genvar_i];
-            assign ofifo_din[MT_TAIL_BIT] = mt_tail[genvar_i];
-            assign ofifo_din[MT_ROW_LSB +: ROW_WIDTH] = mt_row[genvar_i*ROW_WIDTH +: ROW_WIDTH];
-            assign ofifo_din[MT_COL_LSB +: COL_WIDTH] = mt_col[genvar_i*COL_WIDTH +: COL_WIDTH];
-            assign ofifo_din[MT_VAL_LSB +: VAL_WIDTH] = mt_val[genvar_i*VAL_WIDTH +: VAL_WIDTH];
-            assign ofifo_ren = ofifo_valid && axis_dout_tready;
-
-            SyncFIFOSRL #(
-                          .DATA_WIDTH(OFIFO_DATA_WIDTH),
-                          .ADDR_WIDTH(OFIFO_ADDR_WIDTH))
-            ofifo (
-                   .clk(clk),
-                   .i_rst(i_rst),
-                   .i_wen(ofifo_wen),
-                   .i_data(ofifo_din),
-                   .i_ren(ofifo_ren),
-                   .o_data(ofifo_dout),
-                   .o_empty(ofifo_empty),
-                   .o_full());
-
-            assign mt_credit[genvar_i*MT_O_CREDIT_WIDTH +: MT_O_CREDIT_WIDTH] = ofifo_credit;
-
-            always @(posedge clk) begin
-                if (i_rst) begin
-                    ofifo_credit <= 0;
-                end else begin
-                    ofifo_credit <= (ofifo_ren)? 1 : 0;
-                end
-            end
-        end
-    endgenerate
+    assign axis_if_mc_cv.tdata = mc_cv_tdata;
+    assign axis_if_mc_cv.tvalid = mc_cv_tvalid;
+    assign mc_cv_tready = axis_if_mc_cv.tready;
 
 
     Main #(
@@ -262,7 +241,34 @@ module MainWrapper
            .MT_MERGE_FIFO_LEN(MT_MERGE_FIFO_LEN),
            .MT_I_CREDIT_WIDTH(MT_I_CREDIT_WIDTH),
            .MT_O_CREDIT_WIDTH(MT_O_CREDIT_WIDTH),
-           .MT_CREDIT_COUNTER_MAX(MT_CREDIT_COUNTER_MAX))
+           .MT_CREDIT_COUNTER_MAX(MT_CREDIT_COUNTER_MAX),
+           .POSTP_VALUE_WIDTH(POSTP_VALUE_WIDTH),
+           .POSTP_ROW_WIDTH(POSTP_ROW_WIDTH),
+           .POSTP_COL_WIDTH(POSTP_COL_WIDTH),
+           .POSTP_ISTAIL_WIDTH(POSTP_ISTAIL_WIDTH),
+           .POSTP_ISVALID_WIDTH(POSTP_ISVALID_WIDTH),
+           .POSTP_STDATA_WIDTH(POSTP_STDATA_WIDTH),
+           .POSTP_MERGE_WAYS(POSTP_MERGE_WAYS),
+           .POSTP_FINAL_ELEM_WIDTH(POSTP_FINAL_ELEM_WIDTH),
+           .POSTP_VALID_DATA_CNT_WIDTH(POSTP_VALID_DATA_CNT_WIDTH),
+           .POSTP_AL_FIFO_DEPTH(POSTP_AL_FIFO_DEPTH),
+           .POSTP_AL_FIFO_CREDIT_WIDTH(POSTP_AL_FIFO_CREDIT_WIDTH),
+           .POSTP_AL_N_LAYERS(POSTP_AL_N_LAYERS),
+           .POSTP_COO_FIFO_DEPTH(POSTP_COO_FIFO_DEPTH),
+           .POSTP_COO_DATA_WIDTH(POSTP_COO_DATA_WIDTH),
+           .POSTP_COO_FIFO_CREDIT_WIDTH(POSTP_COO_FIFO_CREDIT_WIDTH),
+           .POSTP_PIPE_LINE_STAGES(POSTP_PIPE_LINE_STAGES),
+           .POSTP_PIPE_LINE_STAGES2(POSTP_PIPE_LINE_STAGES2),
+           .POSTP_CAF_FIFO_DEPTH(POSTP_CAF_FIFO_DEPTH),
+           .POSTP_CAF_CREDIT_WIDTH(POSTP_CAF_CREDIT_WIDTH),
+           .POSTP_VALUE_INDEX_FIFO_DEPTH(POSTP_VALUE_INDEX_FIFO_DEPTH),
+           .POSTP_OMI_FIFO_CREDIT_WIDTH(POSTP_OMI_FIFO_CREDIT_WIDTH),
+           .POSTP_POINTER_FIFO_DEPTH(POSTP_POINTER_FIFO_DEPTH),
+           .POSTP_OMP_FIFO_CREDIT_WIDTH(POSTP_OMP_FIFO_CREDIT_WIDTH),
+           .POSTP_DRLI_DEPTH(POSTP_DRLI_DEPTH),
+           .POSTP_DRL_IN_FIFO_CREDIT_WIDTH(POSTP_DRL_IN_FIFO_CREDIT_WIDTH),
+           .POSTP_DRLO_DEPTH(POSTP_DRLO_DEPTH),
+           .POSTP_DRL_OUT_FIFO_CREDIT_WIDTH(POSTP_DRL_OUT_FIFO_CREDIT_WIDTH))
     main_inst (
                .clk(clk),
                .i_rst(i_rst),
@@ -281,11 +287,11 @@ module MainWrapper
                .i_mbl_hbm_data(mbl_hbm_data),
                .i_mbl_hbm_data_valid(mbl_hbm_data_valid),
                .o_mbl_hbm_data_request(mbl_hbm_data_request),
-               .o_mt_row(mt_row),
-               .o_mt_col(mt_col),
-               .o_mt_val(mt_val),
-               .o_mt_valid(mt_valid),
-               .o_mt_tail(mt_tail),
-               .i_mt_credit(mt_credit));
+               .o_mc_rptr_tdata(mc_rptr_tdata),
+               .o_mc_rptr_tvalid(mc_rptr_tvalid),
+               .i_mc_rptr_tready(mc_rptr_tready),
+               .o_mc_cv_tdata(mc_cv_tdata),
+               .o_mc_cv_tvalid(mc_cv_tvalid),
+               .i_mc_cv_tready(mc_cv_tready));
 
 endmodule

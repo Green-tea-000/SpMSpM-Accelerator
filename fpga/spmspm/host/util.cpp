@@ -130,7 +130,7 @@ namespace spm {
                 idx = (int) std::stod(str_idx);
 
                 std::getline(ss, str_val, ',');
-                val = (int) std::stod(str_val);
+                val = (float) std::stod(str_val);
 
                 ValueIndex idxval;
                 idxval.value = val;
@@ -169,11 +169,10 @@ namespace spm {
         int idxval_num = matrix.value_index_array.size();
         int idxval_padding_num = (idxval_num % CV_BLK_SIZE == 0)? 0 : (CV_BLK_SIZE - (idxval_num % CV_BLK_SIZE));
         for (int i = 0; i < idxval_num; i++) {
-            int v = matrix.value_index_array[i].value;
+            float v = matrix.value_index_array[i].value;
+            uint8_t* v_bytes = reinterpret_cast<uint8_t*>(&v);
             for (int j = 0; j < (VAL_WIDTH/8); j++) {
-                uint8_t b = v & 0xFF;
-                v = v >> 8;
-                idxval_bin.push_back(b);
+                idxval_bin.push_back(v_bytes[j]);
             }
 
             int c = matrix.value_index_array[i].index;

@@ -113,21 +113,38 @@ set_property -dict [list \
 generate_target all [get_files ./${IP_DIR}/axis_cdc_sync_mbl_data/axis_cdc_sync_mbl_data.xci]
 
 
-##### clock synchronizer for axi stream signals (output data)
+##### clock synchronizer for axi stream signals (matrix C - row pointer)
 create_ip -name axis_clock_converter \
     -vendor xilinx.com \
     -library ip \
     -version 1.1 \
-    -module_name axis_cdc_sync_dout \
+    -module_name axis_cdc_sync_mc_rptr \
+    -dir ./${IP_DIR}
+
+set_property -dict [list \
+                        CONFIG.TDATA_NUM_BYTES {32} \
+                        CONFIG.IS_ACLK_ASYNC {1} \
+                        CONFIG.SYNCHRONIZATION_STAGES {3}] \
+    [get_ips axis_cdc_sync_mc_rptr]
+
+generate_target all [get_files ./${IP_DIR}/axis_cdc_sync_mc_rptr/axis_cdc_sync_mc_rptr.xci]
+
+
+##### clock synchronizer for axi stream signals (matrix C - row pointer)
+create_ip -name axis_clock_converter \
+    -vendor xilinx.com \
+    -library ip \
+    -version 1.1 \
+    -module_name axis_cdc_sync_mc_cv \
     -dir ./${IP_DIR}
 
 set_property -dict [list \
                         CONFIG.TDATA_NUM_BYTES {64} \
                         CONFIG.IS_ACLK_ASYNC {1} \
                         CONFIG.SYNCHRONIZATION_STAGES {3}] \
-    [get_ips axis_cdc_sync_dout]
+    [get_ips axis_cdc_sync_mc_cv]
 
-generate_target all [get_files ./${IP_DIR}/axis_cdc_sync_dout/axis_cdc_sync_dout.xci]
+generate_target all [get_files ./${IP_DIR}/axis_cdc_sync_mc_cv/axis_cdc_sync_mc_cv.xci]
 
 
 ##### clock synchronizer for axi lite signals
