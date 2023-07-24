@@ -17,8 +17,8 @@
 
 extern "C" {
     void matrix_c_rptr (hls::stream<ap_axiu<AXIS_MC_RPTR_WIDTH, 0, 0, 0>>& stream_from_accel,
-                        ap_uint<AXIS_MC_RPTR_WIDTH> *mem) {
-        int i = 0;
+                        ap_uint<AXIS_MC_RPTR_WIDTH> *mem, unsigned long long& n) {
+        unsigned long long i = 0;
         bool end_flag = false;
 
         do {
@@ -33,5 +33,7 @@ extern "C" {
                 end_flag = true;
             }
         } while (end_flag == false);
+
+        n = i;
     }
 }
