@@ -124,6 +124,8 @@ module Main
     (
      input  wire                                           clk,
      input  wire                                           i_rst,
+     ////// number of rows of matrix A
+     input  wire [ROW_WIDTH-1 : 0]                         i_max_row,
      ////// interface to HBM controller (matrix A)
      input  wire [HBM_DATA_WIDTH-1 : 0]                    i_mal_row_pointers,
      input  wire                                           i_mal_row_pointers_valid,
@@ -277,7 +279,6 @@ module Main
     wire [POSTP_MERGE_WAYS*(POSTP_COL_WIDTH+POSTP_VALUE_WIDTH)-1 : 0] postp_output_master_idval;
 
     reg  [MT_I_CREDIT_WIDTH-1 : 0]                                    postp_credit_to_mt;
-    reg  [POSTP_ROW_WIDTH-1 : 0]                                      tmp_row_max;
 
     genvar genvar_i;
     genvar genvar_j;
@@ -798,11 +799,7 @@ module Main
 
     ////// post-processing unit
 
-    always @(posedge clk) begin
-        tmp_row_max <= 100;
-    end
-
-    assign postp_input_max_row_id = tmp_row_max;
+    assign postp_input_max_row_id = i_max_row;
     assign postp_input_slave_tvalid = mt_dout[MT_VALID_BIT];
     assign postp_input_slave_tdata = mt_dout;
     assign postp_input_master_ptrarr_tready = i_mc_rptr_tready;

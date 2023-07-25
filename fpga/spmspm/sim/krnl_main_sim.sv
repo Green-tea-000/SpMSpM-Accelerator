@@ -348,6 +348,8 @@ module KrnlMainSim;
             end
         end
 
+        krnl_main.krnl_main_axil_slave.reg_max_row = ma_rptr_counter - 1;
+
         ma_rptr_mem_len = (ma_rptr_counter + RPTR_BLK_SIZE - 1) / RPTR_BLK_SIZE;
         if (ma_rptr_counter % RPTR_BLK_SIZE == 0) begin // zero padding
             ma_rptr_mem_len = ma_rptr_mem_len + 1;

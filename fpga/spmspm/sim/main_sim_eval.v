@@ -203,6 +203,8 @@ module MainSimEval;
     /***********************************************************************/
 
 
+    reg  [ROW_WIDTH-1 : 0]                         max_row;
+
     wire [HBM_DATA_WIDTH-1 : 0]                    mal_row_pointers;
     wire                                           mal_row_pointers_valid;
     wire                                           mal_row_pointers_request;
@@ -302,6 +304,8 @@ module MainSimEval;
                 ma_rptr_counter = ma_rptr_counter + 1;
             end
         end
+
+        max_row = ma_rptr_counter - 1;
 
         ma_rptr_mem_len = (ma_rptr_counter + RPTR_BLK_SIZE - 1) / RPTR_BLK_SIZE;
         if (ma_rptr_counter % RPTR_BLK_SIZE == 0) begin // zero padding
@@ -651,6 +655,7 @@ module MainSimEval;
     main_inst (
                .clk(clk),
                .i_rst(rst),
+               .i_max_row(max_row),
                .i_mal_row_pointers(mal_row_pointers),
                .i_mal_row_pointers_valid(mal_row_pointers_valid),
                .o_mal_row_pointers_request(mal_row_pointers_request),

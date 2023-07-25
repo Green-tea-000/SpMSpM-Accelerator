@@ -11,6 +11,7 @@ int main(int argc, char *argv[]) {
     std::string filepath_ma_rptr = "datagen/spmdata/randmat_ptr.csv";
     std::string filepath_ma_cv = "datagen/spmdata/randmat_idxval.csv";
     spm::SparseMatrix ma;
+    uint32_t ma_row_num;
     std::vector<uint8_t> ma_rptr_bin;
     std::vector<uint8_t> ma_cv_bin;
     int ma_cv_last_blk_size;
@@ -20,10 +21,12 @@ int main(int argc, char *argv[]) {
     std::vector<spm::SparseMatrix> mb;
     std::vector<std::vector<uint8_t>> mb_rptr_bin;
     std::vector<std::vector<uint8_t>> mb_cv_bin;
-    
+
 
     // load matrix A
     spm::LoadSparseMatrixFromCSV(filepath_ma_rptr, filepath_ma_cv, ma);
+    ma_row_num = ma.pointer_array.size() - 1;
+    std::cout << "number of rows of matrix A = " << ma_row_num << "\n";
     spm::ConvertSparseMatrixToBinary(ma, ma_rptr_bin, ma_cv_bin);
     ma_cv_last_blk_size = (ma.value_index_array.size() % CV_BLK_SIZE == 0)?
         CV_BLK_SIZE : (ma.value_index_array.size() % CV_BLK_SIZE);
@@ -42,7 +45,7 @@ int main(int argc, char *argv[]) {
 
 
     // load xclbin file
-    std::string xclbin_file = "krnl_main_hw_emu.xclbin";
+    std::string xclbin_file = "krnl_main_hw.xclbin";
     std::cout << "load " << xclbin_file << "\n";
     xrt::device device = xrt::device(DEVICE_ID);
     xrt::uuid xclbin_uuid = device.load_xclbin(xclbin_file);
@@ -102,12 +105,13 @@ int main(int argc, char *argv[]) {
     xrt::bo buffer_mc_cv = xrt::bo(device, MC_CV_SIZE_MAX, xrt::bo::flags::normal, bank_grp_mc_cv);
 
 
-    // create kernel runner instances
-    xrt::run run_main(kernel_krnl_main);
+    uint8_t* obuf_rptr = buffer_mc_rptr.map<uint8_t*>();
+    uint8_t* obuf_cv = buffer_mc_cv.map<uint8_t*>();
+
+
+    // create kernel runner instances (matrix A)
     xrt::run run_ma_rptr(kernel_matrix_a_rptr);
     xrt::run run_ma_cv(kernel_matrix_a_cv);
-    xrt::run run_mc_rptr(kernel_matrix_c_rptr);
-    xrt::run run_mc_cv(kernel_matrix_c_cv);
 
 
     // write data into device buffers
@@ -124,32 +128,46 @@ int main(int argc, char *argv[]) {
     }
 
 
-    // set kernel arguments
+    // set kernel arguments (matrix A)
     run_ma_rptr.set_arg(1, buffer_ma_rptr);
     run_ma_rptr.set_arg(2, ma_rptr_bin.size());
     run_ma_cv.set_arg(2, buffer_ma_cv);
     run_ma_cv.set_arg(3, ma_cv_bin.size());
     run_ma_cv.set_arg(4, ma_cv_last_blk_size);
-    run_mc_rptr.set_arg(1, buffer_mc_rptr);
-    run_mc_cv.set_arg(1, buffer_mc_cv);
 
 
-    // kernel execution
+    // kernel execution (matrix B and matrix C)
+    // kernel_matrix_a_rptr/cv will be started later (for more accurate execution time measurement)
     std::cout << "start kernels\n";
-    run_mc_rptr.start();
-    run_mc_cv.start();
+    xrt::run run_main = kernel_krnl_main(ma_row_num);
+    xrt::run run_mc_rptr = kernel_matrix_c_rptr(nullptr, buffer_mc_rptr);
+    xrt::run run_mc_cv = kernel_matrix_c_cv(nullptr, buffer_mc_cv);
     std::vector<xrt::run> run_mb;
     run_mb.resize(mb_hbm_channels);
     for (int i = 0; i < mb_hbm_channels; i++) {
         run_mb[i] = kernel_matrix_b[i](xrt::autostart{0}, nullptr, nullptr, buffer_mb_rptr[i], buffer_mb_cv[i]);
     }
+
+
+    // for measuring execution time (start timestamp)
+    std::chrono::steady_clock::time_point start_timestamp = std::chrono::steady_clock::now();
+
     run_ma_rptr.start();
     run_ma_cv.start();
 
-    std::cout << "waiting ... ";
     run_mc_rptr.wait();
     run_mc_cv.wait();
-    std::cout << "done\n";
+
+    // for measuring execution time (end timestamp)
+    std::chrono::steady_clock::time_point end_timestamp = std::chrono::steady_clock::now();
+
+
+    std::cout << "[done]\n";
+    std::cout << "============================================================\n";
+    std::chrono::nanoseconds exe_time;
+    exe_time = std::chrono::duration_cast<std::chrono::nanoseconds>(end_timestamp - start_timestamp);
+    std::cout << "execution time = " << (exe_time.count() / 1000000000.0) << " seconds\n";
+    std::cout << "============================================================\n";
 
 
     uint64_t mc_rptr_blk_num = kernel_matrix_c_rptr.read_register(kernel_matrix_c_rptr.offset(2));
@@ -161,15 +179,10 @@ int main(int argc, char *argv[]) {
 
     // read output data from device buffers
     std::cout << "transfer data from device buffers\n";
-    std::cout << "---------------------------------\n";
     std::cout << "number of row pointers of matrix C = " << (mc_rptr_blk_num * MT_N_WAYS) << "\n";
     std::cout << "number of colum-value tuples of matrix C = " << (mc_cv_blk_num * MT_N_WAYS) << "\n";
-    uint8_t* obuf_rptr = new uint8_t[MC_RPTR_SIZE_MAX];
-    uint8_t* obuf_cv = new uint8_t[MC_CV_SIZE_MAX];
     buffer_mc_rptr.sync(XCL_BO_SYNC_BO_FROM_DEVICE, (size_t) mc_rptr_bytes, 0);
-    buffer_mc_rptr.read(obuf_rptr, (size_t) mc_rptr_bytes, 0);
     buffer_mc_cv.sync(XCL_BO_SYNC_BO_FROM_DEVICE, (size_t) mc_cv_bytes, 0);
-    buffer_mc_cv.read(obuf_cv, (size_t) mc_cv_bytes, 0);
 
 
     // write output data to files
@@ -221,8 +234,8 @@ int main(int argc, char *argv[]) {
         }
     }
 
-    delete[] obuf_rptr;
-    delete[] obuf_cv;
+    free(obuf_rptr);
+    free(obuf_cv);
 
     rptr_file.close();
     cv_file.close();

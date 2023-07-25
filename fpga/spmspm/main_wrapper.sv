@@ -122,8 +122,9 @@ module MainWrapper
     parameter POSTP_DRLO_DEPTH                = 8,
     parameter POSTP_DRL_OUT_FIFO_CREDIT_WIDTH = $clog2(MT_N_WAYS * POSTP_DRLO_DEPTH + 1))
     (
-     input  wire    clk,
-     input  wire    i_rst,
+     input  wire                   clk,
+     input  wire                   i_rst,
+     input  wire [ROW_WIDTH-1 : 0] i_max_row,
      axis_if.SLAVE  axis_if_mal_rptr,
      axis_if.SLAVE  axis_if_mal_cv,
      axis_if.SLAVE  axis_if_mal_cv_info,
@@ -132,6 +133,8 @@ module MainWrapper
      axis_if.MASTER axis_if_mc_rptr,
      axis_if.MASTER axis_if_mc_cv);
 
+
+    wire [ROW_WIDTH-1 : 0]                         max_row;
 
     wire [HBM_DATA_WIDTH-1 : 0]                    mal_row_pointers;
     wire                                           mal_row_pointers_valid;
@@ -159,6 +162,8 @@ module MainWrapper
 
     genvar genvar_i;
 
+
+    assign max_row = i_max_row;
 
     assign mal_row_pointers = axis_if_mal_rptr.tdata;
     assign mal_row_pointers_valid = axis_if_mal_rptr.tvalid;
@@ -272,6 +277,7 @@ module MainWrapper
     main_inst (
                .clk(clk),
                .i_rst(i_rst),
+               .i_max_row(max_row),
                .i_mal_row_pointers(mal_row_pointers),
                .i_mal_row_pointers_valid(mal_row_pointers_valid),
                .o_mal_row_pointers_request(mal_row_pointers_request),

@@ -36,11 +36,16 @@ module KrnlMainAXILSlave #(
      input  wire                     RREADY,
      // control signals
      output wire                     ap_start,
-     input  wire                     ap_done);
+     input  wire                     ap_done,
+     output wire [DATA_WIDTH-1 : 0]  max_row);
 
-    // register address map (e.g., (ADDR_WIDTH=12) 0x000, 0x008, 0x010, 0x018, ...)
+    // register address map (e.g., (ADDR_WIDTH=12) 0x000, 0x004, 0x008, ...)
     //   0x000: CTRL
+    //   0x100: MXROW
+    //   MXROW address is set to 0x100 to avoid (possible) conflict with reserved addresses
+    //   (see https://docs.xilinx.com/r/en-US/ug1399-vitis-hls/S_AXILITE-Control-Register-Map)
     localparam ADDR_CTRL    = 12'h000;
+    localparam ADDR_MXROW   = 12'h100;
 
     // registers write state machine
     localparam STATE_WIDLE  = 2'd0;
@@ -75,11 +80,14 @@ module KrnlMainAXILSlave #(
     reg                     reg_ctrl_ap_continue; // not used in ap_ctrl_hs mode
     wire                    ap_ready; // same as ap_done
 
+    reg  [DATA_WIDTH-1 : 0] reg_max_row;
+
     genvar genvar_i;
 
 
     assign ap_start = reg_ctrl_ap_start;
     assign ap_ready = ap_done;
+    assign max_row = reg_max_row;
 
 
     // AXI write signals
@@ -195,6 +203,9 @@ module KrnlMainAXILSlave #(
                     rdata[4] <= reg_ctrl_ap_continue;
                     rdata[DATA_WIDTH-1 : 5] <= 'h0;
                 end
+                ADDR_MXROW: begin
+                    rdata <= reg_max_row;
+                end
             endcase
         end
     end
@@ -252,5 +263,18 @@ module KrnlMainAXILSlave #(
             end
         end
     end
+
+    // reg_max_row
+`ifndef RUN_SIM_KRNL
+    always @(posedge ACLK) begin
+        if (!ARESETn) begin
+            reg_max_row <= 0;
+        end else begin
+            if (w_hs && waddr == ADDR_MXROW) begin
+                reg_max_row <= (WDATA & wmask) | (reg_max_row & (~wmask));
+            end
+        end
+    end
+`endif
 
 endmodule

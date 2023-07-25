@@ -109,7 +109,7 @@ sim_krnl:
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_ACCFP32_1)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_ADDFP32_0)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_ADDFP32_1)
-	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VERILOG_SRCS_SIM_KRNL)
+	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog +define+RUN_SIM_KRNL+ $(VERILOG_SRCS_SIM_KRNL)
 	$(ELABORATION) -o $(SIM_TARGET) -top $(TOP_MODULE_SIM_KRNL) -top $(TOP_GLBL)
 
 
@@ -131,7 +131,7 @@ PLATFORM := xilinx_u55c_gen3x16_xdma_3_202210_1
 
 # TARGET can be hw or hw_emu
 # ref: https://docs.xilinx.com/r/en-US/ug1393-vitis-application-acceleration/System-Hardware-Target
-TARGET := hw_emu
+TARGET := hw
 
 XOCCFLAGS := --platform $(PLATFORM) -t $(TARGET) -s -g
 XOCCLFLAGS := --link --optimize 3

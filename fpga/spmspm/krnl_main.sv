@@ -489,6 +489,7 @@ module KrnlMain
 
     wire                          ap_start;
     wire                          ap_done;
+    wire [AXIL_DATA_WIDTH-1 : 0]  max_row; // assume that ROW_WIDTH = AXIL_DATA_WIDTH
 
 
     ////// generate clock reset signals
@@ -1177,7 +1178,8 @@ module KrnlMain
                           .BRESP(int_axil_slv_bresp),
                           // control signals
                           .ap_start(ap_start),
-                          .ap_done(ap_done));
+                          .ap_done(ap_done),
+                          .max_row(max_row));
 
 
     ////// main
@@ -1381,6 +1383,7 @@ module KrnlMain
     main_wrapper (
                   .clk(ap_clk_2),
                   .i_rst(!ap_rst_n_2),
+                  .i_max_row(max_row),
                   .axis_if_mal_rptr(axis_if_mal_rptr),
                   .axis_if_mal_cv(axis_if_mal_cv),
                   .axis_if_mal_cv_info(axis_if_mal_cv_info),

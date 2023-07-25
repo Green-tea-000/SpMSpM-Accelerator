@@ -134,15 +134,23 @@ ipx::associate_bus_interfaces -busif axil_slv         -clock ap_clk [ipx::curren
 
 #########################################################################
 # step 3: set AXI lite registers
-#   current implementation contains only CTRL register
+#   current implementation contains two registers: CTRL (control) and MXROW (max row)
 
 # add RTL kernel registers
 ipx::add_register CTRL [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]
+ipx::add_register MXROW [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]
 
-# set RTL kernel registers property
+# set RTL kernel register property (CTRL)
 set_property description {Control Signals} [ipx::get_registers CTRL -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
 set_property address_offset {0x000} [ipx::get_registers CTRL -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
 set_property size {32} [ipx::get_registers CTRL -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
+
+# set RTL kernel register property (MXROW)
+# MXROW address is set to 0x100 to avoid (possible) conflict with reserved addresses
+# (see https://docs.xilinx.com/r/en-US/ug1399-vitis-hls/S_AXILITE-Control-Register-Map)
+set_property description {Number of Rows of Matrix A} [ipx::get_registers MXROW -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
+set_property address_offset {0x100} [ipx::get_registers MXROW -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
+set_property size {32} [ipx::get_registers MXROW -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
 
 
 #########################################################################

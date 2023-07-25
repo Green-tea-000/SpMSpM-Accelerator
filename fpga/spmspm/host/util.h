@@ -9,6 +9,8 @@
 
 #define FP_PRECISION 6
 
+#define ADDR_MXROW 0x100
+
 #define HBM_DATA_WIDTH 512
 #define RPTR_WIDTH     32
 #define ROW_WIDTH      32
@@ -39,6 +41,7 @@
 #include <algorithm>
 #include <random>
 #include <cstring>
+#include <chrono>
 
 #include "sparse_matrix.h"
 
