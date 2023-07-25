@@ -23,11 +23,11 @@
 #define AXIS_MC_RPTR_WIDTH (MT_N_WAYS * RPTR_WIDTH)
 #define AXIS_MC_CV_WIDTH   (MT_N_WAYS * CV_WIDTH)
 
-// #define MC_RPTR_SIZE_MAX   ((AXIS_MC_RPTR_WIDTH / 8) * 1000000 / (MT_N_WAYS / 8))
-// #define MC_CV_SIZE_MAX     ((AXIS_MC_CV_WIDTH / 8) * 2500000 / (MT_N_WAYS / 8))
+#define MC_RPTR_SIZE_MAX   ((AXIS_MC_RPTR_WIDTH / 8) * 1000000 / (MT_N_WAYS / 8))
+#define MC_CV_SIZE_MAX     ((AXIS_MC_CV_WIDTH / 8) * 2500000 / (MT_N_WAYS / 8))
 
-#define MC_RPTR_SIZE_MAX   ((AXIS_MC_RPTR_WIDTH / 8) * 32 / (MT_N_WAYS / 8))
-#define MC_CV_SIZE_MAX     ((AXIS_MC_CV_WIDTH / 8) * 2048 / (MT_N_WAYS / 8))
+// #define MC_RPTR_SIZE_MAX   ((AXIS_MC_RPTR_WIDTH / 8) * 32 / (MT_N_WAYS / 8))
+// #define MC_CV_SIZE_MAX     ((AXIS_MC_CV_WIDTH / 8) * 2048 / (MT_N_WAYS / 8))
 
 #include <cassert>
 #include <iostream>
