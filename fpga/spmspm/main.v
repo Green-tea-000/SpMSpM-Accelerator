@@ -120,12 +120,18 @@ module Main
     parameter POSTP_DRLI_DEPTH                = 8,
     parameter POSTP_DRL_IN_FIFO_CREDIT_WIDTH  = $clog2(POSTP_DRLI_DEPTH + 1),
     parameter POSTP_DRLO_DEPTH                = 8,
-    parameter POSTP_DRL_OUT_FIFO_CREDIT_WIDTH = $clog2(MT_N_WAYS * POSTP_DRLO_DEPTH + 1))
+    parameter POSTP_DRL_OUT_FIFO_CREDIT_WIDTH = $clog2(MT_N_WAYS * POSTP_DRLO_DEPTH + 1),
+    ////// for measuring number of execution cycles
+    parameter CYCLE_WIDTH      = 64,
+    parameter CYCLE_HALF_WIDTH = CYCLE_WIDTH / 2)
     (
      input  wire                                           clk,
      input  wire                                           i_rst,
      ////// number of rows of matrix A
      input  wire [ROW_WIDTH-1 : 0]                         i_max_row,
+     ////// number of execution cycles
+     output wire [CYCLE_HALF_WIDTH-1 : 0]                  o_cycles_lsb,
+     output wire [CYCLE_HALF_WIDTH-1 : 0]                  o_cycles_msb,
      ////// interface to HBM controller (matrix A)
      input  wire [HBM_DATA_WIDTH-1 : 0]                    i_mal_row_pointers,
      input  wire                                           i_mal_row_pointers_valid,
@@ -165,6 +171,8 @@ module Main
 
     localparam MBL_ROW_WIDTH = (MBL_N_HBM_CHANNELS == 1)? ROW_WIDTH : ROW_WIDTH - MBL_HBM_CHANNEL_WIDTH;
 
+
+    reg  [CYCLE_WIDTH-1 : 0]         cycles_full;
 
     // matrix A loader
     wire [HBM_DATA_WIDTH-1 : 0]      mal_row_pointers;
@@ -283,6 +291,9 @@ module Main
     genvar genvar_i;
     genvar genvar_j;
 
+
+    assign o_cycles_lsb = cycles_full[CYCLE_HALF_WIDTH-1 : 0];
+    assign o_cycles_msb = cycles_full[CYCLE_WIDTH-1 : CYCLE_HALF_WIDTH];
 
     assign o_mal_row_pointers_request = mal_row_pointers_request;
     assign o_mal_cv_tuples_request = mal_cv_tuples_request;
@@ -856,6 +867,44 @@ module Main
             postp_credit_to_mt <= 0;
         end else begin
             postp_credit_to_mt <= (postp_output_impm_rvalid)? MT_N_WAYS : 0;
+        end
+    end
+
+
+    ////// execution cycle counter
+
+    reg  done_flag;
+    reg  running_flag;
+
+    always @(posedge clk) begin
+        if (i_rst) begin
+            done_flag <= 0;
+        end else begin
+            if (postp_output_detect_tail) begin
+                done_flag <= 1;
+            end
+        end
+    end
+
+    always @(posedge clk) begin
+        if (i_rst) begin
+            running_flag <= 0;
+        end else begin
+            if (mal_row_pointers_valid || mal_cv_tuples_valid) begin
+                running_flag <= 1;
+            end
+        end
+    end
+
+    always @(posedge clk) begin
+        if (i_rst) begin
+            cycles_full <= 0;
+        end else begin
+            if (running_flag) begin
+                cycles_full <= (done_flag)? cycles_full : (cycles_full + 1);
+            end else begin
+                cycles_full <= 1;
+            end
         end
     end
 

@@ -120,11 +120,16 @@ module MainWrapper
     parameter POSTP_DRLI_DEPTH                = 8,
     parameter POSTP_DRL_IN_FIFO_CREDIT_WIDTH  = $clog2(POSTP_DRLI_DEPTH + 1),
     parameter POSTP_DRLO_DEPTH                = 8,
-    parameter POSTP_DRL_OUT_FIFO_CREDIT_WIDTH = $clog2(MT_N_WAYS * POSTP_DRLO_DEPTH + 1))
+    parameter POSTP_DRL_OUT_FIFO_CREDIT_WIDTH = $clog2(MT_N_WAYS * POSTP_DRLO_DEPTH + 1),
+    ////// for measuring number of execution cycles
+    parameter CYCLE_WIDTH      = 64,
+    parameter CYCLE_HALF_WIDTH = CYCLE_WIDTH / 2)
     (
-     input  wire                   clk,
-     input  wire                   i_rst,
-     input  wire [ROW_WIDTH-1 : 0] i_max_row,
+     input  wire                          clk,
+     input  wire                          i_rst,
+     input  wire [ROW_WIDTH-1 : 0]        i_max_row,
+     output wire [CYCLE_HALF_WIDTH-1 : 0] o_cycles_lsb,
+     output wire [CYCLE_HALF_WIDTH-1 : 0] o_cycles_msb,
      axis_if.SLAVE  axis_if_mal_rptr,
      axis_if.SLAVE  axis_if_mal_cv,
      axis_if.SLAVE  axis_if_mal_cv_info,
@@ -135,6 +140,8 @@ module MainWrapper
 
 
     wire [ROW_WIDTH-1 : 0]                         max_row;
+    wire [CYCLE_HALF_WIDTH-1 : 0]                  cycles_lsb;
+    wire [CYCLE_HALF_WIDTH-1 : 0]                  cycles_msb;
 
     wire [HBM_DATA_WIDTH-1 : 0]                    mal_row_pointers;
     wire                                           mal_row_pointers_valid;
@@ -164,6 +171,9 @@ module MainWrapper
 
 
     assign max_row = i_max_row;
+
+    assign o_cycles_lsb = cycles_lsb;
+    assign o_cycles_msb = cycles_msb;
 
     assign mal_row_pointers = axis_if_mal_rptr.tdata;
     assign mal_row_pointers_valid = axis_if_mal_rptr.tvalid;
@@ -273,11 +283,15 @@ module MainWrapper
            .POSTP_DRLI_DEPTH(POSTP_DRLI_DEPTH),
            .POSTP_DRL_IN_FIFO_CREDIT_WIDTH(POSTP_DRL_IN_FIFO_CREDIT_WIDTH),
            .POSTP_DRLO_DEPTH(POSTP_DRLO_DEPTH),
-           .POSTP_DRL_OUT_FIFO_CREDIT_WIDTH(POSTP_DRL_OUT_FIFO_CREDIT_WIDTH))
+           .POSTP_DRL_OUT_FIFO_CREDIT_WIDTH(POSTP_DRL_OUT_FIFO_CREDIT_WIDTH),
+           .CYCLE_WIDTH(CYCLE_WIDTH),
+           .CYCLE_HALF_WIDTH(CYCLE_HALF_WIDTH))
     main_inst (
                .clk(clk),
                .i_rst(i_rst),
                .i_max_row(max_row),
+               .o_cycles_lsb(cycles_lsb),
+               .o_cycles_msb(cycles_msb),
                .i_mal_row_pointers(mal_row_pointers),
                .i_mal_row_pointers_valid(mal_row_pointers_valid),
                .o_mal_row_pointers_request(mal_row_pointers_request),

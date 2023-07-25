@@ -121,6 +121,9 @@ module KrnlMain
     parameter int POSTP_DRL_IN_FIFO_CREDIT_WIDTH  = $clog2(POSTP_DRLI_DEPTH + 1),
     parameter POSTP_DRLO_DEPTH                    = 8,
     parameter int POSTP_DRL_OUT_FIFO_CREDIT_WIDTH = $clog2(MT_N_WAYS * POSTP_DRLO_DEPTH + 1),
+    ////// for measuring number of execution cycles
+    parameter CYCLE_WIDTH      = 64,
+    parameter CYCLE_HALF_WIDTH = CYCLE_WIDTH / 2,
     ////// AXI stream
     parameter AXIS_MAL_RPTR_WIDTH       = HBM_DATA_WIDTH,
     parameter AXIS_MAL_CV_WIDTH         = HBM_DATA_WIDTH,
@@ -490,6 +493,8 @@ module KrnlMain
     wire                          ap_start;
     wire                          ap_done;
     wire [AXIL_DATA_WIDTH-1 : 0]  max_row; // assume that ROW_WIDTH = AXIL_DATA_WIDTH
+    wire [AXIL_DATA_WIDTH-1 : 0]  cycles_lsb; // assume that CYCLE_HALF_WIDTH = AXIL_DATA_WIDTH
+    wire [AXIL_DATA_WIDTH-1 : 0]  cycles_msb; // assume that CYCLE_HALF_WIDTH = AXIL_DATA_WIDTH
 
 
     ////// generate clock reset signals
@@ -1179,7 +1184,9 @@ module KrnlMain
                           // control signals
                           .ap_start(ap_start),
                           .ap_done(ap_done),
-                          .max_row(max_row));
+                          .max_row(max_row),
+                          .cycles_lsb(cycles_lsb),
+                          .cycles_msb(cycles_msb));
 
 
     ////// main
@@ -1379,11 +1386,15 @@ module KrnlMain
                   .MT_MERGE_FIFO_LEN(MT_MERGE_FIFO_LEN),
                   .MT_I_CREDIT_WIDTH(MT_I_CREDIT_WIDTH),
                   .MT_O_CREDIT_WIDTH(MT_O_CREDIT_WIDTH),
-                  .MT_CREDIT_COUNTER_MAX(MT_CREDIT_COUNTER_MAX))
+                  .MT_CREDIT_COUNTER_MAX(MT_CREDIT_COUNTER_MAX),
+                  .CYCLE_WIDTH(CYCLE_WIDTH),
+                  .CYCLE_HALF_WIDTH(CYCLE_HALF_WIDTH))
     main_wrapper (
                   .clk(ap_clk_2),
                   .i_rst(!ap_rst_n_2),
                   .i_max_row(max_row),
+                  .o_cycles_lsb(cycles_lsb),
+                  .o_cycles_msb(cycles_msb),
                   .axis_if_mal_rptr(axis_if_mal_rptr),
                   .axis_if_mal_cv(axis_if_mal_cv),
                   .axis_if_mal_cv_info(axis_if_mal_cv_info),
@@ -1393,11 +1404,11 @@ module KrnlMain
                   .axis_if_mc_cv(axis_if_mc_cv));
 
 
-    initial begin
-        $dumpfile("waveform.vcd");
-        // dump all variables in the current testbench module
-        //      and in all other modules instantiated by it
-        $dumpvars;
-    end
+    // initial begin
+    //     $dumpfile("waveform.vcd");
+    //     // dump all variables in the current testbench module
+    //     //      and in all other modules instantiated by it
+    //     $dumpvars;
+    // end
 
 endmodule

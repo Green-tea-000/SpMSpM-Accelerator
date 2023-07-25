@@ -37,15 +37,21 @@ module KrnlMainAXILSlave #(
      // control signals
      output wire                     ap_start,
      input  wire                     ap_done,
-     output wire [DATA_WIDTH-1 : 0]  max_row);
+     output wire [DATA_WIDTH-1 : 0]  max_row,
+     input  wire [DATA_WIDTH-1 : 0]  cycles_lsb,
+     input  wire [DATA_WIDTH-1 : 0]  cycles_msb);
 
     // register address map (e.g., (ADDR_WIDTH=12) 0x000, 0x004, 0x008, ...)
     //   0x000: CTRL
     //   0x100: MXROW
-    //   MXROW address is set to 0x100 to avoid (possible) conflict with reserved addresses
+    //   0x104: CYCLES_LSB
+    //   0x108: CYCLES_MSB
+    //   custom addresses are set from 0x100 to avoid (possible) conflict with reserved addresses
     //   (see https://docs.xilinx.com/r/en-US/ug1399-vitis-hls/S_AXILITE-Control-Register-Map)
-    localparam ADDR_CTRL    = 12'h000;
-    localparam ADDR_MXROW   = 12'h100;
+    localparam ADDR_CTRL       = 12'h000;
+    localparam ADDR_MXROW      = 12'h100;
+    localparam ADDR_CYCLES_LSB = 12'h104;
+    localparam ADDR_CYCLES_MSB = 12'h108;
 
     // registers write state machine
     localparam STATE_WIDLE  = 2'd0;
@@ -81,6 +87,8 @@ module KrnlMainAXILSlave #(
     wire                    ap_ready; // same as ap_done
 
     reg  [DATA_WIDTH-1 : 0] reg_max_row;
+    reg  [DATA_WIDTH-1 : 0] reg_cycles_lsb;
+    reg  [DATA_WIDTH-1 : 0] reg_cycles_msb;
 
     genvar genvar_i;
 
@@ -206,6 +214,12 @@ module KrnlMainAXILSlave #(
                 ADDR_MXROW: begin
                     rdata <= reg_max_row;
                 end
+                ADDR_CYCLES_LSB: begin
+                    rdata <= reg_cycles_lsb;
+                end
+                ADDR_CYCLES_MSB: begin
+                    rdata <= reg_cycles_msb;
+                end
             endcase
         end
     end
@@ -276,5 +290,23 @@ module KrnlMainAXILSlave #(
         end
     end
 `endif
+
+    // reg_cycles_lsb
+    always @(posedge ACLK) begin
+        if (!ARESETn) begin
+            reg_cycles_lsb <= 0;
+        end else begin
+            reg_cycles_lsb <= cycles_lsb;
+        end
+    end
+
+    // reg_cycles_msb
+    always @(posedge ACLK) begin
+        if (!ARESETn) begin
+            reg_cycles_msb <= 0;
+        end else begin
+            reg_cycles_msb <= cycles_msb;
+        end
+    end
 
 endmodule

@@ -177,10 +177,20 @@ int main(int argc, char *argv[]) {
     uint64_t mc_cv_bytes = mc_cv_blk_num * (AXIS_MC_CV_WIDTH / 8);
 
 
+    uint64_t exe_cycles_lsb = kernel_krnl_main.read_register(kernel_krnl_main.offset(1));
+    uint64_t exe_cycles_msb = kernel_krnl_main.read_register(kernel_krnl_main.offset(2));
+    uint64_t exe_cycles = (exe_cycles_msb << 32) + exe_cycles_lsb;
+
+    std::cout << "number of clock cycles = " << exe_cycles << "\n";
+    std::cout << "============================================================\n";
+
+
     // read output data from device buffers
     std::cout << "transfer data from device buffers\n";
-    std::cout << "number of row pointers of matrix C = " << (mc_rptr_blk_num * MT_N_WAYS) << "\n";
-    std::cout << "number of colum-value tuples of matrix C = " << (mc_cv_blk_num * MT_N_WAYS) << "\n";
+    std::cout << "number of row pointers (incl tails) of matrix C = "
+              << (mc_rptr_blk_num * MT_N_WAYS) << "\n";
+    std::cout << "number of colum-value tuples (incl tails) of matrix C = "
+              << (mc_cv_blk_num * MT_N_WAYS) << "\n";
     buffer_mc_rptr.sync(XCL_BO_SYNC_BO_FROM_DEVICE, (size_t) mc_rptr_bytes, 0);
     buffer_mc_cv.sync(XCL_BO_SYNC_BO_FROM_DEVICE, (size_t) mc_cv_bytes, 0);
 

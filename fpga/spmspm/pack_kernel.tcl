@@ -139,6 +139,8 @@ ipx::associate_bus_interfaces -busif axil_slv         -clock ap_clk [ipx::curren
 # add RTL kernel registers
 ipx::add_register CTRL [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]
 ipx::add_register MXROW [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]
+ipx::add_register CYCLES_LSB [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]
+ipx::add_register CYCLES_MSB [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]
 
 # set RTL kernel register property (CTRL)
 set_property description {Control Signals} [ipx::get_registers CTRL -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
@@ -151,6 +153,18 @@ set_property size {32} [ipx::get_registers CTRL -of_objects [ipx::get_address_bl
 set_property description {Number of Rows of Matrix A} [ipx::get_registers MXROW -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
 set_property address_offset {0x100} [ipx::get_registers MXROW -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
 set_property size {32} [ipx::get_registers MXROW -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
+
+# set RTL kernel register property (CYCLES_LSB)
+# CYCLES_LSB address is set to 0x104 to avoid (possible) conflict with reserved addresses
+set_property description {Number of Execution Cycles LSB side} [ipx::get_registers CYCLES_LSB -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
+set_property address_offset {0x104} [ipx::get_registers CYCLES_LSB -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
+set_property size {32} [ipx::get_registers CYCLES_LSB -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
+
+# set RTL kernel register property (CYCLES_MSB)
+# CYCLES_MSB address is set to 0x108 to avoid (possible) conflict with reserved addresses
+set_property description {Number of Execution Cycles MSB side} [ipx::get_registers CYCLES_MSB -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
+set_property address_offset {0x108} [ipx::get_registers CYCLES_MSB -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
+set_property size {32} [ipx::get_registers CYCLES_MSB -of_objects [ipx::get_address_blocks reg0 -of_objects [ipx::get_memory_maps axil_slv -of_objects [ipx::current_core]]]]
 
 
 #########################################################################

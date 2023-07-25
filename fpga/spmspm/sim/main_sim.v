@@ -145,9 +145,14 @@ module MainSim;
     localparam POSTP_DRL_IN_FIFO_CREDIT_WIDTH  = $clog2(POSTP_DRLI_DEPTH + 1);
     localparam POSTP_DRLO_DEPTH                = 8;
     localparam POSTP_DRL_OUT_FIFO_CREDIT_WIDTH = $clog2(MT_N_WAYS * POSTP_DRLO_DEPTH + 1);
+    ////// for measuring number of execution cycles
+    localparam CYCLE_WIDTH      = 64;
+    localparam CYCLE_HALF_WIDTH = CYCLE_WIDTH / 2;
 
 
     reg  [ROW_WIDTH-1 : 0]                         max_row;
+    wire [CYCLE_HALF_WIDTH-1 : 0]                  cycles_lsb;
+    wire [CYCLE_HALF_WIDTH-1 : 0]                  cycles_msb;
 
     wire [HBM_DATA_WIDTH-1 : 0]                    mal_row_pointers;
     wire                                           mal_row_pointers_valid;
@@ -598,11 +603,15 @@ module MainSim;
            .POSTP_DRLI_DEPTH(POSTP_DRLI_DEPTH),
            .POSTP_DRL_IN_FIFO_CREDIT_WIDTH(POSTP_DRL_IN_FIFO_CREDIT_WIDTH),
            .POSTP_DRLO_DEPTH(POSTP_DRLO_DEPTH),
-           .POSTP_DRL_OUT_FIFO_CREDIT_WIDTH(POSTP_DRL_OUT_FIFO_CREDIT_WIDTH))
+           .POSTP_DRL_OUT_FIFO_CREDIT_WIDTH(POSTP_DRL_OUT_FIFO_CREDIT_WIDTH),
+           .CYCLE_WIDTH(CYCLE_WIDTH),
+           .CYCLE_HALF_WIDTH(CYCLE_HALF_WIDTH))
     main_inst (
                .clk(clk),
                .i_rst(rst),
                .i_max_row(max_row),
+               .o_cycles_lsb(cycles_lsb),
+               .o_cycles_msb(cycles_msb),
                .i_mal_row_pointers(mal_row_pointers),
                .i_mal_row_pointers_valid(mal_row_pointers_valid),
                .o_mal_row_pointers_request(mal_row_pointers_request),
@@ -664,6 +673,8 @@ module MainSim;
 
             if(main_inst.postp_output_detect_tail) begin
                 $display("[done]");
+                $display("==============================================");
+                $display("number of simulation cycles = %0d", {cycles_msb, cycles_lsb});
                 $fclose(fd_mc_rptr);
                 $fclose(fd_mc_cv);
                 $finish;

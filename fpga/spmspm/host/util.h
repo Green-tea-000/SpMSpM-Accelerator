@@ -9,7 +9,9 @@
 
 #define FP_PRECISION 6
 
-#define ADDR_MXROW 0x100
+#define ADDR_MXROW      0x100
+#define ADDR_CYCLES_LSB 0x104
+#define ADDR_CYCLES_MSB 0x108
 
 #define HBM_DATA_WIDTH 512
 #define RPTR_WIDTH     32
