@@ -24,7 +24,7 @@ extern "C" {
         bool end_flag = false;
 
         do {
-// #pragma HLS PIPELINE II = 1
+#pragma HLS PIPELINE II = 1
             ap_axiu<AXIS_MC_CV_WIDTH, 0, 0, 0> axis_data = stream_from_accel.read();
             ap_uint<AXIS_MC_CV_WIDTH> data = axis_data.data;
 
