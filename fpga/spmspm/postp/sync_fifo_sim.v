@@ -18,7 +18,8 @@ module SyncFIFOBRAM_2 #(
 
     localparam INIT_WRITE_ADDRESS = (INIT_FILE == "")? 0 : DEPTH;
 
-    (* ram_style = "block" *)
+    // (* ram_style = "block" *)
+    (* ram_style = "auto" *)
     reg  [DATA_WIDTH-1 : 0] sfifo[(2**ADDR_WIDTH)-1 : 0];
     reg  [ADDR_WIDTH : 0]   waddr = INIT_WRITE_ADDRESS;
     reg  [ADDR_WIDTH : 0]   raddr = 0;

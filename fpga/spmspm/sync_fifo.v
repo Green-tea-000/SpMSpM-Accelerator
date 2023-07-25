@@ -183,7 +183,8 @@ module SyncFIFOBRAM #(
      output wire                    o_empty,
      output wire                    o_full);
 
-    (* ram_style = "block" *)
+    // (* ram_style = "block" *)
+    (* ram_style = "auto" *)
     reg  [DATA_WIDTH-1 : 0] sfifo[(2**ADDR_WIDTH)-1 : 0];
     reg  [ADDR_WIDTH : 0]   waddr;
     reg  [ADDR_WIDTH : 0]   raddr;

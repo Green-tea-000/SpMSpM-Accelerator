@@ -17,7 +17,8 @@ module MemoryBRAM #(
 
     localparam MEM_DEPTH = 2**ADDR_WIDTH;
 
-    (* ram_style = "block" *)
+    // (* ram_style = "block" *)
+    (* ram_style = "auto" *)
     reg  [DATA_WIDTH-1 : 0] mem[MEM_DEPTH-1 : 0];
     reg  [DATA_WIDTH-1 : 0] data;
 
