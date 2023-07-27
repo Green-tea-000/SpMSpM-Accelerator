@@ -1013,8 +1013,8 @@ module MainSimEval;
                 end
             end
 
-            // if(main_inst.postp_output_detect_tail) begin
-            if (mc_write_done) begin
+
+            if (mc_write_done2) begin
                 $display("*************************************************************");
                 $display("[done] number of simulation cycles = %0d", cycle_counter);
 `ifdef LOG_TO_FILE
