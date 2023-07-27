@@ -11,35 +11,36 @@ module MainSimEval;
     //
     // accelerator clock cycle = CLK_CYCLE
     // HBM clock cycle = HBM_CLK_CYCLE
-    // let k = HBM_CLK_CYCLE / CLK_CYCLE
-    // for simplicity, we use the same clock for acclerator and HBM, that is, k = 1
-    // when different clocks are used for acclerator and HBM, asynchronous FIFOs are required
+    // let k = CLK_CYCLE / HBM_CLK_CYCLE
     //
     // each HBM channel can provide data to accelerator at rate:
     // (b * 10^9) / (f * 10^6) = (1000 * b) / f (bytes/CLK_CYCLE)
-    //                         = (1000 * b * k) / f (bytes/HBM_CLK_CYCLE)
+    //                         = (1000 * b) / (f * k) (bytes/HBM_CLK_CYCLE)
     //
     // 1. rptr/cv of matrix A and matrix B
     //    each HBM channel can provide data to accelerator at rate:
-    //    (1000 * b * k) / (f * d) (blocks/HBM_CLK_CYCLE),
-    //    that is, send one data block for every (f * d) / (1000 * b * k) HBM clock cycles
-    //    e.g., when f = 1GHz = 1000MHz, b = 8GB/s, d = 64 bytes, k = 1
-    //          => (f * d) / (1000 * b * k) = (1000 * 64) / (1000 * 8 * 1) = 8 HBM clock cycles
+    //    (1000 * b) / (f * k * d) (blocks/HBM_CLK_CYCLE),
+    //    that is, send one data block for every (f * k * d) / (1000 * b) HBM clock cycles
+    //    e.g., when f = 100MHz, b = 1GB/s, d = 64 bytes, k = 10
+    //          => (f * k * d) / (1000 * b) = (100 * 10 * 64) / (1000 * 1) = 64 HBM clock cycles
     // 2. rptr of matrix C
     //    each HBM channel can provide data to accelerator at rate:
-    //    (1000 * b * k) / (f * p) (blocks/HBM_CLK_CYCLE),
-    //    that is, send one data block for every (f * p) / (1000 * b * k) HBM clock cycles
-    //    e.g., when f = 1GHz = 1000MHz, b = 8GB/s, p = 32 bytes, k = 1
-    //          => (f * p) / (1000 * b * k) = (1000 * 32) / (1000 * 8 * 1) = 4 HBM clock cycles
+    //    (1000 * b) / (f * k * p) (blocks/HBM_CLK_CYCLE),
+    //    that is, send one data block for every (f * k * p) / (1000 * b) HBM clock cycles
+    //    e.g., when f = 100MHz, b = 1GB/s, p = 32 bytes, k = 10
+    //          => (f * k * p) / (1000 * b) = (100 * 10 * 32) / (1000 * 1) = 32 HBM clock cycles
     // 3. cv of matrix C
     //    each HBM channel can provide data to accelerator at rate:
-    //    (1000 * b * k) / (f * c) (blocks/HBM_CLK_CYCLE),
-    //    that is, send one data block for every (f * c) / (1000 * b * k) HBM clock cycles
-    //    e.g., when f = 1GHz = 1000MHz, b = 8GB/s, c = 64 bytes, k = 1
-    //          => (f * c) / (1000 * b * k) = (1000 * 64) / (1000 * 8 * 1) = 8 HBM clock cycles
+    //    (1000 * b) / (f * k * c) (blocks/HBM_CLK_CYCLE),
+    //    that is, send one data block for every (f * k * c) / (1000 * b) HBM clock cycles
+    //    e.g., when f = 100MHz, b = 1GB/s, c = 64 bytes, k = 10
+    //          => (f * k * c) / (1000 * b) = (100 * 10 * 64) / (1000 * 1) = 64 HBM clock cycles
 
 
-    localparam CLK_CYCLE = 20;
+    /***********************************************************************/
+    localparam CLK_CYCLE     = 20;
+    localparam HBM_CLK_CYCLE = 2;
+
 
     reg  clk = 0;
     reg  rst;
@@ -51,6 +52,18 @@ module MainSimEval;
         #(CLK_CYCLE*2) rst = 0;
     end
 
+
+    reg  hbm_clk = 0;
+    reg  hbm_rst;
+
+    always #(HBM_CLK_CYCLE/2) hbm_clk = ~hbm_clk;
+
+    initial begin
+        hbm_rst = 1;
+        #(HBM_CLK_CYCLE*2) hbm_rst = 0;
+    end
+
+    /***********************************************************************/
 
     // e.g., when SPMDATA_MEM_ADDR_WIDTH is set to 15,
     //       HBM_DATA_WIDTH is set to 512,
@@ -194,14 +207,20 @@ module MainSimEval;
     // see the analysis at the beginning of this file
 
     localparam ACCEL_FREQ  = 1000; // accelerator operating frequency (MHz)
-    localparam HBM_BW_SEQ  = 8; // HBM channel bandwidth (sequential access) (GB/s)
-    localparam HBM_BW_RAND = 8; // HBM channel bandwidth (random access) (GB/s)
+    localparam HBM_BW_SEQ  = 1; // HBM channel bandwidth (sequential access) (GB/s)
+    localparam HBM_BW_RAND = 1; // HBM channel bandwidth (random access) (GB/s)
     // note: previous studies also assume that HBM_BW_SEQ = HBM_BW_RAND
 
-    localparam HBM_ACCESS_CYCLES_MA = (ACCEL_FREQ * (HBM_DATA_WIDTH / 8)) / (1000 * HBM_BW_SEQ * 1);
-    localparam HBM_ACCESS_CYCLES_MB = (ACCEL_FREQ * (HBM_DATA_WIDTH / 8)) / (1000 * HBM_BW_RAND * 1);
-    localparam HBM_ACCESS_CYCLES_MC_RPTR = (ACCEL_FREQ * ((MT_N_WAYS*RPTR_WIDTH) / 8)) / (1000 * HBM_BW_SEQ * 1);
-    localparam HBM_ACCESS_CYCLES_MC_CV = (ACCEL_FREQ * ((MT_N_WAYS*CV_WIDTH) / 8)) / (1000 * HBM_BW_SEQ * 1);
+    // note: ACCEL_FREQ, HBM_BW_SEQ, HBM_BW_RAND, HBM_DATA_WIDTH, MT_N_WAYS, RPTR_WIDTH, CV_WIDTH,
+    //       CLK_CYCLE, HBM_CLK_CYCLE should be set so that the remainders of all the divisions are zero
+    localparam HBM_ACCESS_CYCLES_MA = (ACCEL_FREQ * (HBM_DATA_WIDTH / 8) * CLK_CYCLE) /
+                                      (1000 * HBM_BW_SEQ * HBM_CLK_CYCLE);
+    localparam HBM_ACCESS_CYCLES_MB = (ACCEL_FREQ * (HBM_DATA_WIDTH / 8) * CLK_CYCLE) /
+                                      (1000 * HBM_BW_RAND * HBM_CLK_CYCLE);
+    localparam HBM_ACCESS_CYCLES_MC_RPTR = (ACCEL_FREQ * ((MT_N_WAYS*RPTR_WIDTH) / 8) * CLK_CYCLE) /
+                                           (1000 * HBM_BW_SEQ * HBM_CLK_CYCLE);
+    localparam HBM_ACCESS_CYCLES_MC_CV = (ACCEL_FREQ * ((MT_N_WAYS*CV_WIDTH) / 8) * CLK_CYCLE) /
+                                         (1000 * HBM_BW_SEQ * HBM_CLK_CYCLE);
 
     /***********************************************************************/
 
@@ -235,15 +254,8 @@ module MainSimEval;
     wire                                           mc_cv_tvalid;
     wire                                           mc_cv_tready;
 
-    reg  [SPMDATA_MEM_ADDR_WIDTH-1 : 0]            ma_rptr_mem_addr;
-    reg  [SPMDATA_MEM_ADDR_WIDTH-1 : 0]            ma_cv_mem_addr;
-
-    wire                                           ma_rptr_valid;
-    wire                                           ma_cv_valid;
-    wire                                           ma_rptr_send;
-    wire                                           ma_cv_send;
-    wire                                           ma_cv_last;
-    wire [CV_BLK_INFO_WIDTH-2 : 0]                 ma_cv_blk_size;
+    wire                                           mal_cv_blk_last;
+    wire [CV_BLK_INFO_WIDTH-2 : 0]                 mal_cv_blk_size;
 
     integer i;
 
@@ -268,14 +280,54 @@ module MainSimEval;
 
     localparam MA_WCOUNTER_WIDTH = $clog2(HBM_ACCESS_CYCLES_MA + 1);
 
-    reg  [HBM_DATA_WIDTH-1 : 0]    ma_rptr_mem[SPMDATA_MEM_LEN-1 : 0];
-    reg  [HBM_DATA_WIDTH-1 : 0]    ma_cv_mem[SPMDATA_MEM_LEN-1 : 0];
+    reg  [HBM_DATA_WIDTH-1 : 0]         ma_rptr_mem[SPMDATA_MEM_LEN-1 : 0];
+    reg  [HBM_DATA_WIDTH-1 : 0]         ma_cv_mem[SPMDATA_MEM_LEN-1 : 0];
 
-    reg                            ma_rptr_state;
-    reg                            ma_cv_state;
+    reg  [SPMDATA_MEM_ADDR_WIDTH-1 : 0] ma_rptr_mem_addr;
+    reg  [SPMDATA_MEM_ADDR_WIDTH-1 : 0] ma_cv_mem_addr;
 
-    reg  [MA_WCOUNTER_WIDTH-1 : 0] ma_rptr_wait_counter;
-    reg  [MA_WCOUNTER_WIDTH-1 : 0] ma_cv_wait_counter;
+    wire                                ma_rptr_valid;
+    wire                                ma_cv_valid;
+    wire                                ma_rptr_send;
+    wire                                ma_cv_send;
+    wire                                ma_cv_last;
+    wire [CV_BLK_INFO_WIDTH-2 : 0]      ma_cv_blk_size;
+
+    reg                                 ma_rptr_state_reg;
+    reg                                 ma_cv_state_reg;
+    wire                                ma_rptr_state;
+    wire                                ma_cv_state;
+
+    reg  [MA_WCOUNTER_WIDTH-1 : 0]      ma_rptr_wait_counter;
+    reg  [MA_WCOUNTER_WIDTH-1 : 0]      ma_cv_wait_counter;
+
+    wire                                afifo_ma_rptr_wen;
+    wire [HBM_DATA_WIDTH-1 : 0]         afifo_ma_rptr_din;
+    wire                                afifo_ma_rptr_ren;
+    wire [HBM_DATA_WIDTH-1 : 0]         afifo_ma_rptr_dout;
+    wire                                afifo_ma_rptr_empty;
+    wire                                afifo_ma_rptr_full;
+
+    wire                                afifo_ma_cv_wen;
+    wire [HBM_DATA_WIDTH : 0]           afifo_ma_cv_din;
+    wire                                afifo_ma_cv_ren;
+    wire [HBM_DATA_WIDTH : 0]           afifo_ma_cv_dout;
+    wire                                afifo_ma_cv_empty;
+    wire                                afifo_ma_cv_full;
+
+    wire                                afifo_mc_rptr_wen;
+    wire [MT_N_WAYS*RPTR_WIDTH-1 : 0]   afifo_mc_rptr_din;
+    wire                                afifo_mc_rptr_ren;
+    wire [MT_N_WAYS*RPTR_WIDTH-1 : 0]   afifo_mc_rptr_dout;
+    wire                                afifo_mc_rptr_empty;
+    wire                                afifo_mc_rptr_full;
+
+    wire                                afifo_mc_cv_wen;
+    wire [MT_N_WAYS*CV_WIDTH-1 : 0]     afifo_mc_cv_din;
+    wire                                afifo_mc_cv_ren;
+    wire [MT_N_WAYS*CV_WIDTH-1 : 0]     afifo_mc_cv_dout;
+    wire                                afifo_mc_cv_empty;
+    wire                                afifo_mc_cv_full;
 
     initial begin
         for (ma_i = 0; ma_i < SPMDATA_MEM_LEN; ma_i = ma_i + 1) begin
@@ -347,69 +399,63 @@ module MainSimEval;
         $fclose(fd_ma_cv);
     end
 
-    generate
-        if (HBM_ACCESS_CYCLES_MA >= 2) begin
-            always @(posedge clk) begin
-                if (rst) begin
-                    ma_rptr_wait_counter <= 0;
-                    ma_cv_wait_counter <= 0;
 
-                    ma_rptr_state <= MA_STATE_WAIT;
-                    ma_cv_state <= MA_STATE_WAIT;
-                end else begin
-                    // ma_rptr_state
-                    case (ma_rptr_state)
-                        MA_STATE_WAIT: begin
-                            ma_rptr_wait_counter <= ma_rptr_wait_counter + 1;
-                            if (ma_rptr_wait_counter == HBM_ACCESS_CYCLES_MA - 2) begin
-                                ma_rptr_state <= MA_STATE_MEM_READ;
-                            end
-                        end
-                        default: begin // MA_STATE_MEM_READ
-                            ma_rptr_wait_counter <= 0;
-                            if (mal_row_pointers_request) begin
-                                ma_rptr_state <= MA_STATE_WAIT;
-                            end
-                        end
-                    endcase
+    always @(posedge hbm_clk) begin
+        if (hbm_rst) begin
+            ma_rptr_wait_counter <= 0;
+            ma_cv_wait_counter <= 0;
 
-                    // ma_cv_state
-                    case (ma_cv_state)
-                        MA_STATE_WAIT: begin
-                            ma_cv_wait_counter <= ma_cv_wait_counter + 1;
-                            if (ma_cv_wait_counter == HBM_ACCESS_CYCLES_MA - 2) begin
-                                ma_cv_state <= MA_STATE_MEM_READ;
-                            end
-                        end
-                        default: begin // MA_STATE_MEM_READ
-                            ma_cv_wait_counter <= 0;
-                            if (mal_cv_tuples_request && mal_cv_blk_info_request) begin
-                                ma_cv_state <= MA_STATE_WAIT;
-                            end
-                        end
-                    endcase
-                end
-            end
+            ma_rptr_state_reg <= MA_STATE_WAIT;
+            ma_cv_state_reg <= MA_STATE_WAIT;
         end else begin
-            always @(posedge clk) begin
-                ma_rptr_state <= MA_STATE_MEM_READ;
-                ma_cv_state <= MA_STATE_MEM_READ;
-            end
-        end
-    endgenerate
+            // ma_rptr_state_reg
+            case (ma_rptr_state_reg)
+                MA_STATE_WAIT: begin
+                    ma_rptr_wait_counter <= ma_rptr_wait_counter + 1;
+                    if (ma_rptr_wait_counter == HBM_ACCESS_CYCLES_MA - 2) begin
+                        ma_rptr_state_reg <= MA_STATE_MEM_READ;
+                    end
+                end
+                default: begin // MA_STATE_MEM_READ
+                    ma_rptr_wait_counter <= 0;
+                    if (!afifo_ma_rptr_full) begin
+                        ma_rptr_state_reg <= MA_STATE_WAIT;
+                    end
+                end
+            endcase
 
+            // ma_cv_state_reg
+            case (ma_cv_state_reg)
+                MA_STATE_WAIT: begin
+                    ma_cv_wait_counter <= ma_cv_wait_counter + 1;
+                    if (ma_cv_wait_counter == HBM_ACCESS_CYCLES_MA - 2) begin
+                        ma_cv_state_reg <= MA_STATE_MEM_READ;
+                    end
+                end
+                default: begin // MA_STATE_MEM_READ
+                    ma_cv_wait_counter <= 0;
+                    if (!afifo_ma_cv_full) begin
+                        ma_cv_state_reg <= MA_STATE_WAIT;
+                    end
+                end
+            endcase
+        end
+    end
+
+
+    assign ma_rptr_state = (HBM_ACCESS_CYCLES_MA >= 2)? ma_rptr_state_reg : MA_STATE_MEM_READ;
+    assign ma_cv_state = (HBM_ACCESS_CYCLES_MA >= 2)? ma_cv_state_reg : MA_STATE_MEM_READ;
 
     assign ma_rptr_valid = (ma_rptr_mem_addr < ma_rptr_mem_len) && (ma_rptr_state == MA_STATE_MEM_READ);
     assign ma_cv_valid = (ma_cv_mem_addr < ma_cv_mem_len) && (ma_cv_state == MA_STATE_MEM_READ);
 
-    assign ma_rptr_send = mal_row_pointers_request && ma_rptr_valid;
-    assign ma_cv_send = mal_cv_tuples_request && mal_cv_blk_info_request && ma_cv_valid;
+    assign ma_rptr_send = (!afifo_ma_rptr_full) && ma_rptr_valid;
+    assign ma_cv_send = (!afifo_ma_cv_full) && ma_cv_valid;
 
     assign ma_cv_last = (ma_cv_mem_addr == ma_cv_mem_len-1);
-    assign ma_cv_blk_size = (ma_cv_last)? ma_cv_mem_last_blk_size : CV_BLK_SIZE;
 
-    always @(posedge clk) begin
-        if (rst) begin
+    always @(posedge hbm_clk) begin
+        if (hbm_rst) begin
             ma_rptr_mem_addr <= 0;
             ma_cv_mem_addr <= 0;
         end else begin
@@ -422,6 +468,46 @@ module MainSimEval;
             end
         end
     end
+
+
+    assign afifo_ma_rptr_wen = ma_rptr_send;
+    assign afifo_ma_rptr_din = ma_rptr_mem[ma_rptr_mem_addr];
+    assign afifo_ma_rptr_ren = (!afifo_ma_rptr_empty) && mal_row_pointers_request;
+
+    AsyncFIFO #(
+                .DATA_WIDTH(HBM_DATA_WIDTH),
+                .ADDR_WIDTH(5))
+    afifo_ma_rptr (
+                   .wclk(hbm_clk),
+                   .rclk(clk),
+                   .i_wrst(hbm_rst),
+                   .i_rrst(rst),
+                   .i_wen(afifo_ma_rptr_wen),
+                   .i_data(afifo_ma_rptr_din),
+                   .i_ren(afifo_ma_rptr_ren),
+                   .o_data(afifo_ma_rptr_dout),
+                   .o_empty(afifo_ma_rptr_empty),
+                   .o_full(afifo_ma_rptr_full));
+
+
+    assign afifo_ma_cv_wen = ma_cv_send;
+    assign afifo_ma_cv_din = {ma_cv_last, ma_cv_mem[ma_cv_mem_addr]};
+    assign afifo_ma_cv_ren = (!afifo_ma_cv_empty) && mal_cv_tuples_request && mal_cv_blk_info_request;
+
+    AsyncFIFO #(
+                .DATA_WIDTH(HBM_DATA_WIDTH+1),
+                .ADDR_WIDTH(5))
+    afifo_ma_cv (
+                 .wclk(hbm_clk),
+                 .rclk(clk),
+                 .i_wrst(hbm_rst),
+                 .i_rrst(rst),
+                 .i_wen(afifo_ma_cv_wen),
+                 .i_data(afifo_ma_cv_din),
+                 .i_ren(afifo_ma_cv_ren),
+                 .o_data(afifo_ma_cv_dout),
+                 .o_empty(afifo_ma_cv_empty),
+                 .o_full(afifo_ma_cv_full));
 
 
     ////// matrix B
@@ -437,13 +523,23 @@ module MainSimEval;
             reg  [HBM_DATA_WIDTH-1 : 0]    mb_rptr_mem[SPMDATA_MEM_LEN-1 : 0];
             reg  [HBM_DATA_WIDTH-1 : 0]    mb_cv_mem[SPMDATA_MEM_LEN-1 : 0];
 
-            wire [HBM_ADDR_WIDTH-1 : 0]    mb_mem_addr_rcv;
-            reg  [HBM_DATA_WIDTH-1 : 0]    mb_mem_data_snd;
-            reg                            mb_mem_data_snd_valid;
-
             reg                            mb_state_reg;
             wire                           mb_state;
             reg  [MB_WCOUNTER_WIDTH-1 : 0] mb_wait_counter;
+
+            wire                           afifo_mb_addr_wen;
+            wire [HBM_ADDR_WIDTH-1 : 0]    afifo_mb_addr_din;
+            wire                           afifo_mb_addr_ren;
+            wire [HBM_ADDR_WIDTH-1 : 0]    afifo_mb_addr_dout;
+            wire                           afifo_mb_addr_empty;
+            wire                           afifo_mb_addr_full;
+
+            wire                           afifo_mb_data_wen;
+            wire [HBM_DATA_WIDTH-1 : 0]    afifo_mb_data_din;
+            wire                           afifo_mb_data_ren;
+            wire [HBM_DATA_WIDTH-1 : 0]    afifo_mb_data_dout;
+            wire                           afifo_mb_data_empty;
+            wire                           afifo_mb_data_full;
 
             integer fd_mb_rptr;
             integer fd_mb_cv;
@@ -523,26 +619,16 @@ module MainSimEval;
                 $fclose(fd_mb_cv);
             end
 
+
+            assign mbl_hbm_addr_request[genvar_i] = !afifo_mb_addr_full;
+            assign mbl_hbm_data[genvar_i*HBM_DATA_WIDTH +: HBM_DATA_WIDTH] = afifo_mb_data_dout;
+            assign mbl_hbm_data_valid[genvar_i] = !afifo_mb_data_empty;
+
+
             assign mb_state = (HBM_ACCESS_CYCLES_MB >= 2)? mb_state_reg : MB_STATE_MEM_READ;
 
-            assign mbl_hbm_addr_request[genvar_i] = (mb_state == MB_STATE_MEM_READ);
-            assign mbl_hbm_data[genvar_i*HBM_DATA_WIDTH +: HBM_DATA_WIDTH] = mb_mem_data_snd;
-            assign mbl_hbm_data_valid[genvar_i] = mb_mem_data_snd_valid;
-
-            assign mb_mem_addr_rcv = mbl_hbm_addr[genvar_i*HBM_ADDR_WIDTH +: HBM_ADDR_WIDTH];
-
-            always @(posedge clk) begin
-                if (mb_mem_addr_rcv[HBM_ADDR_WIDTH-1]) begin
-                    mb_mem_data_snd <= mb_cv_mem[mb_mem_addr_rcv[HBM_ADDR_WIDTH-2 : 0]];
-                end else begin
-                    mb_mem_data_snd <= mb_rptr_mem[mb_mem_addr_rcv[HBM_ADDR_WIDTH-2 : 0]];
-                end
-
-                mb_mem_data_snd_valid <= ((mb_state == MB_STATE_MEM_READ) && mbl_hbm_addr_valid[genvar_i]);
-            end
-
-            always @(posedge clk) begin
-                if (rst) begin
+            always @(posedge hbm_clk) begin
+                if (hbm_rst) begin
                     mb_state_reg <= MB_STATE_WAIT;
                     mb_wait_counter <= 0;
                 end else begin
@@ -556,28 +642,72 @@ module MainSimEval;
                         default: begin // MB_STATE_MEM_READ
                             mb_wait_counter <= 0;
 
-                            // assume that mbl_hbm_data_request[genvar_i] will be asserted right after
-                            // the cycle at which mbl_hbm_addr_valid[genvar_i] = 1;
-                            // current implementation follows the above assumption (see matrix_b_loader.v)
-                            if (mbl_hbm_addr_valid[genvar_i]) begin
+                            if ((!afifo_mb_addr_empty) && (!afifo_mb_data_full)) begin
                                 mb_state_reg <= MB_STATE_WAIT;
                             end
                         end
                     endcase
                 end
             end
+
+
+            assign afifo_mb_addr_wen = (!afifo_mb_addr_full) && mbl_hbm_addr_valid[genvar_i];
+            assign afifo_mb_addr_din = mbl_hbm_addr[genvar_i*HBM_ADDR_WIDTH +: HBM_ADDR_WIDTH];
+            assign afifo_mb_addr_ren = (!afifo_mb_addr_empty) && (!afifo_mb_data_full) &&
+                                       (mb_state == MB_STATE_MEM_READ);
+
+            AsyncFIFO #(
+                        .DATA_WIDTH(HBM_ADDR_WIDTH),
+                        .ADDR_WIDTH(5))
+            afifo_mb_addr (
+                           .wclk(clk),
+                           .rclk(hbm_clk),
+                           .i_wrst(rst),
+                           .i_rrst(hbm_rst),
+                           .i_wen(afifo_mb_addr_wen),
+                           .i_data(afifo_mb_addr_din),
+                           .i_ren(afifo_mb_addr_ren),
+                           .o_data(afifo_mb_addr_dout),
+                           .o_empty(afifo_mb_addr_empty),
+                           .o_full(afifo_mb_addr_full));
+
+
+            assign afifo_mb_data_wen = (!afifo_mb_data_full) && (!afifo_mb_addr_empty) &&
+                                       (mb_state == MB_STATE_MEM_READ);
+            assign afifo_mb_data_din = (afifo_mb_addr_dout[HBM_ADDR_WIDTH-1])?
+                                       mb_cv_mem[afifo_mb_addr_dout[HBM_ADDR_WIDTH-2 : 0]] :
+                                       mb_rptr_mem[afifo_mb_addr_dout[HBM_ADDR_WIDTH-2 : 0]];
+            assign afifo_mb_data_ren = (!afifo_mb_data_empty) && mbl_hbm_data_request[genvar_i];
+
+            AsyncFIFO #(
+                        .DATA_WIDTH(HBM_DATA_WIDTH),
+                        .ADDR_WIDTH(5))
+            afifo_mb_data (
+                           .wclk(hbm_clk),
+                           .rclk(clk),
+                           .i_wrst(hbm_rst),
+                           .i_rrst(rst),
+                           .i_wen(afifo_mb_data_wen),
+                           .i_data(afifo_mb_data_din),
+                           .i_ren(afifo_mb_data_ren),
+                           .o_data(afifo_mb_data_dout),
+                           .o_empty(afifo_mb_data_empty),
+                           .o_full(afifo_mb_data_full));
         end
     endgenerate
 
 
     ////// module instantiation
 
-    assign mal_row_pointers = ma_rptr_mem[ma_rptr_mem_addr];
-    assign mal_row_pointers_valid = ma_rptr_valid;
-    assign mal_cv_tuples = ma_cv_mem[ma_cv_mem_addr];
-    assign mal_cv_tuples_valid = ma_cv_valid;
-    assign mal_cv_blk_info = {ma_cv_last, ma_cv_blk_size};
-    assign mal_cv_blk_info_valid = ma_cv_valid;
+    assign mal_cv_blk_last = afifo_ma_cv_dout[HBM_DATA_WIDTH];
+    assign mal_cv_blk_size = (mal_cv_blk_last)? ma_cv_mem_last_blk_size : CV_BLK_SIZE;
+
+    assign mal_row_pointers = afifo_ma_rptr_dout;
+    assign mal_row_pointers_valid = !afifo_ma_rptr_empty;
+    assign mal_cv_tuples = afifo_ma_cv_dout[HBM_DATA_WIDTH-1 : 0];
+    assign mal_cv_tuples_valid = !afifo_ma_cv_empty;
+    assign mal_cv_blk_info = {mal_cv_blk_last, mal_cv_blk_size};
+    assign mal_cv_blk_info_valid = !afifo_ma_cv_empty;
 
     // mbl_hbm_addr_request, mbl_hbm_data, mbl_hbm_data_valid have been set above
 
@@ -696,74 +826,147 @@ module MainSimEval;
     localparam MC_RPTR_WCOUNTER_WIDTH = $clog2(HBM_ACCESS_CYCLES_MC_RPTR + 1);
     localparam MC_CV_WCOUNTER_WIDTH   = $clog2(HBM_ACCESS_CYCLES_MC_CV + 1);
 
-    reg                                 mc_rptr_state;
-    reg                                 mc_cv_state;
+    localparam LAST_RPTR_MSB = MT_N_WAYS * RPTR_WIDTH - 1;
+    localparam LAST_RPTR_LSB = MT_N_WAYS * RPTR_WIDTH - RPTR_WIDTH;
+
+    localparam LAST_COL_MSB  = MT_N_WAYS * CV_WIDTH - 1;
+    localparam LAST_COL_LSB  = MT_N_WAYS * CV_WIDTH - COL_WIDTH;
+
+    reg                                 mc_rptr_state_reg;
+    reg                                 mc_cv_state_reg;
+    wire                                mc_rptr_state;
+    wire                                mc_cv_state;
 
     reg  [MC_RPTR_WCOUNTER_WIDTH-1 : 0] mc_rptr_wait_counter;
     reg  [MC_CV_WCOUNTER_WIDTH-1 : 0]   mc_cv_wait_counter;
 
-    assign mc_rptr_tready = (mc_rptr_state == MC_STATE_MEM_WRITE);
-    assign mc_cv_tready = (mc_cv_state == MC_STATE_MEM_WRITE);
+    reg                                 mc_write_rptr_done;
+    reg                                 mc_write_cv_done;
+    reg                                 mc_write_done1;
+    reg                                 mc_write_done2;
 
-    generate
-        if (HBM_ACCESS_CYCLES_MC_RPTR >= 2) begin
-            always @(posedge clk) begin
-                if (rst) begin
+    wire                                mc_write_done;
+
+
+    assign mc_rptr_tready = (!afifo_mc_rptr_full);
+    assign mc_cv_tready = (!afifo_mc_cv_full);
+
+
+    assign mc_rptr_state = (HBM_ACCESS_CYCLES_MC_RPTR >= 2)? mc_rptr_state_reg : MC_STATE_MEM_WRITE;
+    assign mc_cv_state = (HBM_ACCESS_CYCLES_MC_CV >= 2)? mc_cv_state_reg : MC_STATE_MEM_WRITE;
+
+    always @(posedge hbm_clk) begin
+        if (hbm_rst) begin
+            mc_rptr_wait_counter <= 0;
+            mc_rptr_state_reg <= MC_STATE_WAIT;
+        end else begin
+            case (mc_rptr_state_reg)
+                MC_STATE_WAIT: begin
+                    mc_rptr_wait_counter <= mc_rptr_wait_counter + 1;
+                    if (mc_rptr_wait_counter == HBM_ACCESS_CYCLES_MC_RPTR - 2) begin
+                        mc_rptr_state_reg <= MC_STATE_MEM_WRITE;
+                    end
+                end
+                default: begin // MC_STATE_MEM_WRITE
                     mc_rptr_wait_counter <= 0;
-                    mc_rptr_state <= MC_STATE_WAIT;
-                end else begin
-                    case (mc_rptr_state)
-                        MC_STATE_WAIT: begin
-                            mc_rptr_wait_counter <= mc_rptr_wait_counter + 1;
-                            if (mc_rptr_wait_counter == HBM_ACCESS_CYCLES_MC_RPTR - 2) begin
-                                mc_rptr_state <= MC_STATE_MEM_WRITE;
-                            end
-                        end
-                        default: begin // MC_STATE_MEM_WRITE
-                            mc_rptr_wait_counter <= 0;
-                            if (mc_rptr_tvalid) begin
-                                mc_rptr_state <= MC_STATE_WAIT;
-                            end
-                        end
-                    endcase
+                    if (!afifo_mc_rptr_empty) begin
+                        mc_rptr_state_reg <= MC_STATE_WAIT;
+                    end
                 end
-            end
-        end else begin
-            always @(posedge clk) begin
-                mc_rptr_state <= MC_STATE_MEM_WRITE;
-            end
+            endcase
         end
-    endgenerate
+    end
 
-    generate
-        if (HBM_ACCESS_CYCLES_MC_CV >= 2) begin
-            always @(posedge clk) begin
-                if (rst) begin
-                    mc_cv_wait_counter <= 0;
-                    mc_cv_state <= MC_STATE_WAIT;
-                end else begin
-                    case (mc_cv_state)
-                        MC_STATE_WAIT: begin
-                            mc_cv_wait_counter <= mc_cv_wait_counter + 1;
-                            if (mc_cv_wait_counter == HBM_ACCESS_CYCLES_MC_CV - 2) begin
-                                mc_cv_state <= MC_STATE_MEM_WRITE;
-                            end
-                        end
-                        default: begin // MC_STATE_MEM_WRITE
-                            mc_cv_wait_counter <= 0;
-                            if (mc_cv_tvalid) begin
-                                mc_cv_state <= MC_STATE_WAIT;
-                            end
-                        end
-                    endcase
-                end
-            end
+    always @(posedge hbm_clk) begin
+        if (hbm_rst) begin
+            mc_cv_wait_counter <= 0;
+            mc_cv_state_reg <= MC_STATE_WAIT;
         end else begin
-            always @(posedge clk) begin
-                mc_cv_state <= MC_STATE_MEM_WRITE;
+            case (mc_cv_state_reg)
+                MC_STATE_WAIT: begin
+                    mc_cv_wait_counter <= mc_cv_wait_counter + 1;
+                    if (mc_cv_wait_counter == HBM_ACCESS_CYCLES_MC_CV - 2) begin
+                        mc_cv_state_reg <= MC_STATE_MEM_WRITE;
+                    end
+                end
+                default: begin // MC_STATE_MEM_WRITE
+                    mc_cv_wait_counter <= 0;
+                    if (!afifo_mc_cv_empty) begin
+                        mc_cv_state_reg <= MC_STATE_WAIT;
+                    end
+                end
+            endcase
+        end
+    end
+
+
+    assign afifo_mc_rptr_wen = (!afifo_mc_rptr_full) && mc_rptr_tvalid;
+    assign afifo_mc_rptr_din = mc_rptr_tdata;
+    assign afifo_mc_rptr_ren = !afifo_mc_rptr_empty;
+
+    AsyncFIFO #(
+                .DATA_WIDTH(MT_N_WAYS*RPTR_WIDTH),
+                .ADDR_WIDTH(5))
+    afifo_mc_rptr (
+                   .wclk(clk),
+                   .rclk(hbm_clk),
+                   .i_wrst(rst),
+                   .i_rrst(hbm_rst),
+                   .i_wen(afifo_mc_rptr_wen),
+                   .i_data(afifo_mc_rptr_din),
+                   .i_ren(afifo_mc_rptr_ren),
+                   .o_data(afifo_mc_rptr_dout),
+                   .o_empty(afifo_mc_rptr_empty),
+                   .o_full(afifo_mc_rptr_full));
+
+
+    assign afifo_mc_cv_wen = (!afifo_mc_cv_full) && mc_cv_tvalid;
+    assign afifo_mc_cv_din = mc_cv_tdata;
+    assign afifo_mc_cv_ren = !afifo_mc_cv_empty;
+
+    AsyncFIFO #(
+                .DATA_WIDTH(MT_N_WAYS*CV_WIDTH),
+                .ADDR_WIDTH(5))
+    afifo_mc_cv (
+                 .wclk(clk),
+                 .rclk(hbm_clk),
+                 .i_wrst(rst),
+                 .i_rrst(hbm_rst),
+                 .i_wen(afifo_mc_cv_wen),
+                 .i_data(afifo_mc_cv_din),
+                 .i_ren(afifo_mc_cv_ren),
+                 .o_data(afifo_mc_cv_dout),
+                 .o_empty(afifo_mc_cv_empty),
+                 .o_full(afifo_mc_cv_full));
+
+
+    always @(posedge hbm_clk) begin
+        if (hbm_rst) begin
+            mc_write_rptr_done <= 0;
+            mc_write_cv_done <= 0;
+        end else begin
+            if (afifo_mc_rptr_ren && (afifo_mc_rptr_dout[LAST_RPTR_MSB : LAST_RPTR_LSB] == 32'hffffffff)) begin
+                mc_write_rptr_done <= 1;
+            end
+
+            if (afifo_mc_cv_ren && (afifo_mc_cv_dout[LAST_COL_MSB : LAST_COL_LSB] == 32'hffffffff)) begin
+                mc_write_cv_done <= 1;
             end
         end
-    endgenerate
+    end
+
+
+    assign mc_write_done = mc_write_rptr_done && mc_write_cv_done;
+
+    always @(posedge clk) begin
+        if (rst) begin
+            mc_write_done1 <= 0;
+            mc_write_done2 <= 0;
+        end else begin
+            mc_write_done1 <= mc_write_done;
+            mc_write_done2 <= mc_write_done1;
+        end
+    end
 
 
     reg  [63:0] cycle_counter;
@@ -810,7 +1013,8 @@ module MainSimEval;
                 end
             end
 
-            if(main_inst.postp_output_detect_tail) begin
+            // if(main_inst.postp_output_detect_tail) begin
+            if (mc_write_done) begin
                 $display("*************************************************************");
                 $display("[done] number of simulation cycles = %0d", cycle_counter);
 `ifdef LOG_TO_FILE
