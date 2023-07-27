@@ -206,7 +206,7 @@ module MainSimEval;
     // parameters for adjusting data bandwidth from HBM to accelerator
     // see the analysis at the beginning of this file
 
-    localparam ACCEL_FREQ  = 1000; // accelerator operating frequency (MHz)
+    localparam ACCEL_FREQ  = 100; // accelerator operating frequency (MHz)
     localparam HBM_BW_SEQ  = 1; // HBM channel bandwidth (sequential access) (GB/s)
     localparam HBM_BW_RAND = 1; // HBM channel bandwidth (random access) (GB/s)
     // note: previous studies also assume that HBM_BW_SEQ = HBM_BW_RAND
