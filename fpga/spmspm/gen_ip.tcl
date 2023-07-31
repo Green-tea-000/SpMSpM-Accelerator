@@ -214,6 +214,9 @@ set_property -dict [list \
                         CONFIG.Add_Sub_Value {Add} \
                         CONFIG.C_A_Exponent_Width {8} \
                         CONFIG.C_A_Fraction_Width {24} \
+                        CONFIG.C_Accum_Input_Msb {32} \
+                        CONFIG.C_Accum_Lsb {-149} \
+                        CONFIG.C_Accum_Msb {64} \
                         CONFIG.C_Latency {5} \
                         CONFIG.C_Mult_Usage {Full_Usage} \
                         CONFIG.C_Rate {1} \
