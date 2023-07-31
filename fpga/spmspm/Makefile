@@ -121,13 +121,16 @@ VIVADO_BIN := /tools/Xilinx/Vivado/2022.2/bin/vivado
 IP_DIR := vivado_ip
 KRNL_DIR := vivado_krnl
 
-# alveo device
-# u55c
-PART := xcu55c-fsvh2892-2L-e
-PLATFORM := xilinx_u55c_gen3x16_xdma_3_202210_1
-# u50 (ACRi room)
+# alveo u55c
+# PART := xcu55c-fsvh2892-2L-e
+# PLATFORM := xilinx_u55c_gen3x16_xdma_3_202210_1
+# alveo u50 (ACRi room)
 # PART := xcu50-fsvh2104-2-e
 # PLATFORM := xilinx_u50_gen3x16_xdma_201920_3
+
+# zcu104 board (containing the same SoC FPGA as in zcu106 board)
+PART := xczu7ev-ffvc1156-2-e
+PLATFORM := /tools/Xilinx/Vitis/2022.2/base_platforms/xilinx_zcu104_base_202220_1/xilinx_zcu104_base_202220_1.xpfm
 
 # TARGET can be hw or hw_emu
 # ref: https://docs.xilinx.com/r/en-US/ug1393-vitis-application-acceleration/System-Hardware-Target
@@ -226,7 +229,7 @@ clean:
 	rm -rf *.xo*
 	rm -rf *.log
 	rm -rf *.xclbin*
-	rm -rf vivado_ip vivado_krnl _x .Xil .run
+	rm -rf vivado_ip vivado_krnl _x .Xil .run .ipcache
 	rm -rf *.xml
 	rm -rf *.csv
 	rm -rf *.json

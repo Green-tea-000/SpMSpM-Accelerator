@@ -17,8 +17,8 @@ create_ip -name clk_wiz \
 set_property -dict [list \
                         CONFIG.USE_PHASE_ALIGNMENT {false} \
                         CONFIG.PRIM_SOURCE {No_buffer} \
-                        CONFIG.PRIM_IN_FREQ {300.000} \
-                        CONFIG.CLKOUT1_REQUESTED_OUT_FREQ {200.000} \
+                        CONFIG.PRIM_IN_FREQ {150.000} \
+                        CONFIG.CLKOUT1_REQUESTED_OUT_FREQ {100.000} \
                         CONFIG.USE_RESET {false} \
                         CONFIG.CLKOUT1_DRIVES {Buffer} \
                         CONFIG.RESET_PORT {resetn}] \

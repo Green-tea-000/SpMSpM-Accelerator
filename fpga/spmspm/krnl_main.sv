@@ -40,9 +40,9 @@ module KrnlMain
     //   to support this, two signals are added:
     //     - # of HBM data blocks: to determine whether more requests are required;
     //     - offset: to determine the starting HBM data block of a request
-    parameter NNZ_MAX                   = 16000000,
-    parameter ROW_NNZ_MAX               = 20000,
-    parameter ROW_NUM_MAX               = 5000000, // must be <= 2**ROW_WIDTH
+    parameter NNZ_MAX                   = 500000,
+    parameter ROW_NNZ_MAX               = 180,
+    parameter ROW_NUM_MAX               = 24000, // must be <= 2**ROW_WIDTH
     parameter BURST_WIDTH               = 5, // burst length max = 2**(BURST_WIDTH-1)
     parameter CV_BLK_SIZE               = HBM_DATA_WIDTH / CV_WIDTH,
     parameter int CV_BLK_IDX_WIDTH      = $clog2(CV_BLK_SIZE),
@@ -54,19 +54,19 @@ module KrnlMain
     parameter int RPTR_BLK_IDX_WIDTH    = $clog2(RPTR_BLK_SIZE),
     // row pointer cache
     parameter int RPTR_CACHE_ADDR_WIDTH = $clog2(ROW_NUM_MAX + 1),
-    parameter RPTR_CACHE_INDEX_WIDTH    = 8,
+    parameter RPTR_CACHE_INDEX_WIDTH    = 6,
     parameter RPTR_CACHE_TAG_WIDTH      = RPTR_CACHE_ADDR_WIDTH-RPTR_CACHE_INDEX_WIDTH-RPTR_BLK_IDX_WIDTH,
     parameter RPTR_CACHE_N_WAYS         = 2,
     // column-value cache
     parameter int CV_CACHE_ADDR_WIDTH   = $clog2(NNZ_MAX),
-    parameter CV_CACHE_INDEX_WIDTH      = 8,
+    parameter CV_CACHE_INDEX_WIDTH      = 10,
     parameter CV_CACHE_TAG_WIDTH        = CV_CACHE_ADDR_WIDTH-CV_CACHE_INDEX_WIDTH-CV_BLK_IDX_WIDTH,
     parameter CV_CACHE_N_WAYS           = 2,
     ////// PMCUs
     // lightweight merge tree (LWMT): LWMT_N_WAYS must be a power of 2
     parameter LWMT_N_WAYS               = 4,
     parameter LWMT_IFIFO_ADDR_WIDTH     = 3,
-    parameter LWMT_OFIFO_ADDR_WIDTH     = 12,
+    parameter LWMT_OFIFO_ADDR_WIDTH     = 10,
     ////// high-performance merge tree (MT)
     // each merge tree way is equipped with
     // 2 input merge FIFOs of length MT_MERGE_FIFO_LEN
@@ -80,9 +80,9 @@ module KrnlMain
     parameter MT_ROW_LSB                = VAL_WIDTH + COL_WIDTH,
     parameter MT_TAIL_BIT               = VAL_WIDTH + COL_WIDTH + ROW_WIDTH,
     parameter MT_VALID_BIT              = VAL_WIDTH + COL_WIDTH + ROW_WIDTH + 1,
-    parameter MT_CAS_PIPELINED          = "yes",
+    parameter MT_CAS_PIPELINED          = "no",
     parameter MT_N_WAYS                 = 8,
-    parameter MT_MERGE_FIFO_LEN         = 4,
+    parameter MT_MERGE_FIFO_LEN         = 8,
     parameter int MT_I_CREDIT_WIDTH     = $clog2(MT_N_WAYS + 1),
     parameter int MT_O_CREDIT_WIDTH     = $clog2(2 + 1),
     parameter MT_CREDIT_COUNTER_MAX     = MT_N_WAYS * MT_MERGE_FIFO_LEN,
@@ -98,23 +98,23 @@ module KrnlMain
     parameter POSTP_FINAL_ELEM_WIDTH              = RPTR_WIDTH,
     parameter int POSTP_VALID_DATA_CNT_WIDTH      = $clog2(MT_N_WAYS + 1),
     //
-    parameter POSTP_AL_FIFO_DEPTH                 = 128,
+    parameter POSTP_AL_FIFO_DEPTH                 = 64,
     parameter int POSTP_AL_FIFO_CREDIT_WIDTH      = $clog2(MT_N_WAYS * POSTP_AL_FIFO_DEPTH + 1),
-    parameter POSTP_AL_N_LAYERS                   = 2,
+    parameter POSTP_AL_N_LAYERS                   = 1,
     //
     parameter POSTP_COO_FIFO_DEPTH                = MT_MERGE_FIFO_LEN * 1,
     parameter POSTP_COO_DATA_WIDTH                = MT_DATA_WIDTH,
     parameter int POSTP_COO_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_COO_FIFO_DEPTH + 1),
     //
-    parameter POSTP_PIPE_LINE_STAGES              = 4,
-    parameter POSTP_PIPE_LINE_STAGES2             = 4,
-    parameter POSTP_CAF_FIFO_DEPTH                = 32,
+    parameter POSTP_PIPE_LINE_STAGES              = 4, // gen_ip fp adder0 latency
+    parameter POSTP_PIPE_LINE_STAGES2             = 4, // gen_ip fp adder1 latency
+    parameter POSTP_CAF_FIFO_DEPTH                = 64,
     parameter int POSTP_CAF_CREDIT_WIDTH          = $clog2(MT_N_WAYS * POSTP_CAF_FIFO_DEPTH + 1),
     //
     parameter POSTP_VALUE_INDEX_FIFO_DEPTH        = 8,
     parameter int POSTP_OMI_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_VALUE_INDEX_FIFO_DEPTH + 1),
     //
-    parameter POSTP_POINTER_FIFO_DEPTH            = 8,
+    parameter POSTP_POINTER_FIFO_DEPTH            = 32,
     parameter int POSTP_OMP_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_POINTER_FIFO_DEPTH + 1),
     //
     parameter POSTP_DRLI_DEPTH                    = 8,
