@@ -87,7 +87,7 @@ module Cache #(
             end
 
 
-            MemoryBRAM #(
+            MemoryURAM #(
                          .ADDR_WIDTH(INDEX_WIDTH),
                          .DATA_WIDTH(WAY_WIDTH))
             way_mem (
@@ -126,7 +126,7 @@ module Cache #(
             assign cache_mem_waddr = i_index;
             assign cache_mem_din = {1'b1, i_tag, i_data};
 
-            MemoryBRAM #(
+            MemoryURAM #(
                          .ADDR_WIDTH(INDEX_WIDTH),
                          .DATA_WIDTH(1+TAG_WIDTH+LINE_WIDTH))
             cache_mem (
