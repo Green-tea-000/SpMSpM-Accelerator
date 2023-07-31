@@ -41,6 +41,7 @@ module Adder_Layer #(parameter VALUE_WIDTH = 32,
     wire [COL_WIDTH * MERGE_WAYS - 1 : 0]   al_anoutput_col;
     wire [MERGE_WAYS - 1 : 0]               al_anoutput_istail;
     wire [MERGE_WAYS - 1 : 0]               al_anoutput_isvalid;
+    wire [VALID_DATA_CNT_WIDTH - 1 : 0]     al_anoutput_credit_out;
 
     wire [VALUE_WIDTH * MERGE_WAYS - 1 : 0] al_zero_elimi_output_val;
     wire [ROW_WIDTH * MERGE_WAYS - 1 : 0]   al_zero_elimi_output_row;
@@ -50,10 +51,11 @@ module Adder_Layer #(parameter VALUE_WIDTH = 32,
     wire [VALID_DATA_CNT_WIDTH - 1 : 0]     al_zero_elimi_output_valid_count;
     
     reg  [AL_FIFO_CREDIT_WIDTH-1 : 0]       al_credit_counter_reg;
+    reg  [AL_FIFO_CREDIT_WIDTH-1 : 0]       al_credit_out_ad_reg;
     reg  [AL_FIFO_CREDIT_WIDTH-1 : 0]       al_credit_out_ze_reg;
     reg  [AL_FIFO_CREDIT_WIDTH-1 : 0]       al_credit_out_ofifo_reg;
-    reg  [AL_FIFO_CREDIT_WIDTH-1 : 0]       al_credit_out_reg;
-
+    reg  [AL_FIFO_CREDIT_WIDTH-1 : 0]       al_credit_out_reg1;
+    reg  [AL_FIFO_CREDIT_WIDTH-1 : 0]       al_credit_out_reg2;
 
     reg  [$clog2(MERGE_WAYS)-1 : 0]         al_barrel_nshift_reg;
     reg  [$clog2(MERGE_WAYS)-1 : 0]         al_barrel_inshift_reg;
@@ -83,7 +85,8 @@ module Adder_Layer #(parameter VALUE_WIDTH = 32,
     .ad_output_row(al_anoutput_row),
     .ad_output_col(al_anoutput_col),
     .ad_output_istail(al_anoutput_istail),
-    .ad_output_isvalid(al_anoutput_isvalid));
+    .ad_output_isvalid(al_anoutput_isvalid),
+    .ad_output_credit_out(al_anoutput_credit_out));
 
 // Zero_Eliminator
     Zero_Eliminator #(.VALUE_WIDTH(VALUE_WIDTH),
@@ -109,7 +112,7 @@ module Adder_Layer #(parameter VALUE_WIDTH = 32,
 // Rotate_FIFO
 
 // credit counter
-    assign al_output_credit_counter = al_credit_counter_reg - al_input_credit_in + al_credit_out_reg;
+    assign al_output_credit_counter = al_credit_counter_reg - al_input_credit_in + al_credit_out_reg2;
 
     always@(posedge clk) begin
         if(rst) begin
@@ -123,15 +126,19 @@ module Adder_Layer #(parameter VALUE_WIDTH = 32,
 
     always@(posedge clk) begin
         if(rst) begin
+            al_credit_out_ad_reg    <= 0;
             al_credit_out_ze_reg    <= 0;
             al_credit_out_ofifo_reg <= 0;
-            al_credit_out_reg       <= 0;
+            al_credit_out_reg1      <= 0;
+            al_credit_out_reg2      <= 0;
         end
 
         else begin
+            al_credit_out_ad_reg    <= al_anoutput_credit_out;
             al_credit_out_ze_reg    <= (al_zero_elimi_output_isvalid[0] ? MERGE_WAYS - al_zero_elimi_output_valid_count : 0);
             al_credit_out_ofifo_reg <= (al_output_rvalid[0] ? MERGE_WAYS : 0);
-            al_credit_out_reg       <= al_credit_out_ze_reg + al_credit_out_ofifo_reg;
+            al_credit_out_reg1      <= al_credit_out_ze_reg + al_credit_out_ofifo_reg;
+            al_credit_out_reg2      <= al_credit_out_reg1 + al_credit_out_ad_reg;
         end
     end
 

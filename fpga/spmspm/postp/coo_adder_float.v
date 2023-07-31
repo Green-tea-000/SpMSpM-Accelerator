@@ -16,6 +16,7 @@ module Coo_Adder_Float #(
     input  wire                                    ca_input_ren,
 
     input  wire [VALID_DATA_CNT_WIDTH-1 : 0]       ca_input_credit_in,
+    input  wire [VALID_DATA_CNT_WIDTH-1 : 0]       ca_input_credit_in_an,
 
     input  wire [MERGE_WAYS * VALUE_WIDTH - 1 : 0] ca_input_val,
     input  wire [MERGE_WAYS *   ROW_WIDTH - 1 : 0] ca_input_row,
@@ -42,6 +43,8 @@ module Coo_Adder_Float #(
     genvar gen_i;
     
     reg  [CAF_CREDIT_WIDTH-1 : 0] ca_credit_counter_reg;
+    reg  [CAF_CREDIT_WIDTH-1 : 0] ca_credit_out_ofifo_reg;
+    reg  [CAF_CREDIT_WIDTH-1 : 0] ca_credit_out_an_reg;
     reg  [CAF_CREDIT_WIDTH-1 : 0] ca_credit_out_reg;
 
     reg  [1:0]               ca_fp_state_reg;
@@ -117,11 +120,15 @@ module Coo_Adder_Float #(
 
     always@(posedge clk) begin
         if(rst) begin
+            ca_credit_out_an_reg <= 0;
+            ca_credit_out_ofifo_reg <= 0;
             ca_credit_out_reg <= 0;
         end
 
         else begin
-            ca_credit_out_reg <= (ca_ofifo_isvalid_wire[0] ? MERGE_WAYS : 0);
+            ca_credit_out_an_reg    <= ca_input_credit_in_an;
+            ca_credit_out_ofifo_reg <= (ca_ofifo_isvalid_wire[0] ? MERGE_WAYS : 0);
+            ca_credit_out_reg       <= ca_credit_out_an_reg + ca_credit_out_ofifo_reg;
         end
     end
 

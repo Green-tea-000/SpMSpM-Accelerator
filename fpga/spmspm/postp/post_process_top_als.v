@@ -98,6 +98,7 @@ module PostProcess#(
     wire [COL_WIDTH * MERGE_WAYS - 1 : 0]     an_output_col;
     wire [MERGE_WAYS-1:0]                     an_output_istail;
     wire [MERGE_WAYS-1:0]                     an_output_isvalid;
+    wire [VALID_DATA_CNT_WIDTH - 1 : 0]       an_output_credit_out;
 
     wire [VALUE_WIDTH * MERGE_WAYS - 1 : 0]   zero_elimi_output_val;
     wire [ROW_WIDTH * MERGE_WAYS - 1 : 0]     zero_elimi_output_row;
@@ -292,7 +293,8 @@ module PostProcess#(
     .ad_output_row(an_output_row),
     .ad_output_col(an_output_col),
     .ad_output_istail(an_output_istail),
-    .ad_output_isvalid(an_output_isvalid));
+    .ad_output_isvalid(an_output_isvalid),
+    .ad_output_credit_out(an_output_credit_out));
 
 //**************************************************************************************************************
     Zero_Eliminator #(.VALUE_WIDTH(VALUE_WIDTH),
@@ -338,6 +340,7 @@ module PostProcess#(
     .ca_input_ren(coo_adder_input_ren),
 
     .ca_input_credit_in(als_output_credit_out),
+    .ca_input_credit_in_an(an_output_credit_out),
 
     .ca_input_val     (zero_elimi_output_val),
     .ca_input_row     (zero_elimi_output_row),

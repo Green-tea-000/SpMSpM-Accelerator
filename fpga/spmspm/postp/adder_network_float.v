@@ -2,6 +2,7 @@ module AdderNetworkFloat #(parameter VALUE_WIDTH = 32,
                       parameter ROW_WIDTH = 32,
                       parameter COL_WIDTH = 32,
                       parameter MERGE_WAYS = 8,
+                      parameter VALID_DATA_CNT_WIDTH = $clog2(MERGE_WAYS + 1), 
                       parameter PIPE_LINE_STAGES = 8)
                      (input  wire clk,
                       input  wire rst,
@@ -16,13 +17,16 @@ module AdderNetworkFloat #(parameter VALUE_WIDTH = 32,
                       output wire [ROW_WIDTH * MERGE_WAYS - 1 : 0]   ad_output_row,
                       output wire [COL_WIDTH * MERGE_WAYS - 1 : 0]   ad_output_col,
                       output wire [MERGE_WAYS - 1 : 0]               ad_output_istail,
-                      output wire [MERGE_WAYS - 1 : 0]               ad_output_isvalid);
+                      output wire [MERGE_WAYS - 1 : 0]               ad_output_isvalid,
+                      output wire [VALID_DATA_CNT_WIDTH - 1 : 0]     ad_output_credit_out);
      
     reg [VALUE_WIDTH-1:0] pipeline_regs_val     [MERGE_WAYS-1:0][MERGE_WAYS-2:0];
     reg [ROW_WIDTH-1:0]   pipeline_regs_row     [MERGE_WAYS-1:0][MERGE_WAYS-2:0];
     reg [COL_WIDTH-1:0]   pipeline_regs_col     [MERGE_WAYS-1:0][MERGE_WAYS-2:0];
     reg                   pipeline_regs_istail  [MERGE_WAYS-1:0][MERGE_WAYS-2:0];
     reg                   pipeline_regs_isvalid [MERGE_WAYS-1:0][MERGE_WAYS-2:0];
+
+    reg [VALID_DATA_CNT_WIDTH-1:0] ad_isvalid_zero[(2*MERGE_WAYS-1)-1 : 0];
 
 //**************************************************************************************************************
 
@@ -331,6 +335,31 @@ module AdderNetworkFloat #(parameter VALUE_WIDTH = 32,
     end
     endgenerate
 
+    // credit_out tree
+    generate
+        for (gen_i = 0; gen_i < (2*MERGE_WAYS - 1); gen_i = gen_i + 1) begin
+            if (gen_i >= (MERGE_WAYS - 1)) begin
+                always@(posedge clk) begin
+                    if(rst) begin
+                        ad_isvalid_zero[gen_i] <= 0; 
+                    end else begin
+                        ad_isvalid_zero[gen_i] <= (pipeline_regs_val[gen_i - (MERGE_WAYS - 1)][MERGE_WAYS-2] == {(VALUE_WIDTH){1'b0}}) && 
+                          (!pipeline_regs_istail[gen_i - (MERGE_WAYS - 1)][MERGE_WAYS-2]) &&
+                            (pipeline_regs_isvalid[gen_i - (MERGE_WAYS - 1)][MERGE_WAYS-2]); 
+                    end
+                end
+            end else begin
+                always@(posedge clk) begin
+                    if(rst) begin
+                        ad_isvalid_zero[gen_i] <= 0; 
+                    end else begin
+                        ad_isvalid_zero[gen_i] <= ad_isvalid_zero[2*gen_i+1] + ad_isvalid_zero[2*gen_i+2];
+                    end
+                end
+            end
+        end
+    endgenerate
+
     // output data
     generate
         for(gen_i = 0; gen_i < MERGE_WAYS; gen_i = gen_i + 1) begin
@@ -343,5 +372,17 @@ module AdderNetworkFloat #(parameter VALUE_WIDTH = 32,
             //assign ad_output_isvalid[gen_i]                        = pipeline_regs_isvalid[gen_i][MERGE_WAYS-2];
         end
     endgenerate
+
+    assign ad_output_credit_out = (ad_isvalid_zero[0] == MERGE_WAYS ? MERGE_WAYS : 0);
+/*
+    // Denug
+    integer fptr_al0_0 = $fopen("./simout/adnet_credit_out.txt", "w");
+
+    always@(posedge clk) begin
+        if(ad_output_credit_out > 0) begin
+                $fdisplay(fptr_al0_0, "ad_output_credit_out: %-d", ad_output_credit_out);
+        end
+    end
+*/
 endmodule
 
