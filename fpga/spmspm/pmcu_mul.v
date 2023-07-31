@@ -222,7 +222,7 @@ module PMCUMul #(
     assign mac_fifo_ren = ma_fifos_ren;
 
     SyncFIFOSRL #(
-                  .DATA_WIDTH(ROW_WIDTH),
+                  .DATA_WIDTH(COL_WIDTH),
                   .ADDR_WIDTH(MA_FIFO_ADDR_WIDTH))
     mac_fifo (
               .clk(clk),
@@ -241,7 +241,7 @@ module PMCUMul #(
     assign mav_fifo_ren = ma_fifos_ren;
 
     SyncFIFOSRL #(
-                  .DATA_WIDTH(ROW_WIDTH),
+                  .DATA_WIDTH(VAL_WIDTH),
                   .ADDR_WIDTH(MA_FIFO_ADDR_WIDTH))
     mav_fifo (
               .clk(clk),
