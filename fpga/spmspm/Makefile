@@ -129,8 +129,13 @@ KRNL_DIR := vivado_krnl
 # PLATFORM := xilinx_u50_gen3x16_xdma_201920_3
 
 # zcu104 board (containing the same SoC FPGA as in zcu106 board)
+# PART := xczu7ev-ffvc1156-2-e
+# PLATFORM := /tools/Xilinx/Vitis/2022.2/base_platforms/xilinx_zcu104_base_202220_1/xilinx_zcu104_base_202220_1.xpfm
+
+# zcu106 board (custom platform created by refering to the URL below)
+# https://github.com/Xilinx/Vitis-Tutorials/tree/2022.2/Vitis_Platform_Creation/Design_Tutorials/02-Edge-AI-ZCU104
 PART := xczu7ev-ffvc1156-2-e
-PLATFORM := /tools/Xilinx/Vitis/2022.2/base_platforms/xilinx_zcu104_base_202220_1/xilinx_zcu104_base_202220_1.xpfm
+PLATFORM := /home/thiem/sparse/fpga/spmspm/platform/zcu106_custom_platform_hw.xsa
 
 # TARGET can be hw or hw_emu
 # ref: https://docs.xilinx.com/r/en-US/ug1393-vitis-application-acceleration/System-Hardware-Target
