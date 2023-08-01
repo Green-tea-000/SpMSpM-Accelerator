@@ -7,7 +7,7 @@ module Accumulator #(
      input  wire [DATA_WIDTH-1 : 0] i_din,
      input  wire                    i_din_valid,
      input  wire                    i_din_last,
-     input  wire                    o_din_ready,
+     output wire                    o_din_ready,
      output wire [DATA_WIDTH-1 : 0] o_dout,
      output wire                    o_dout_valid,
      output wire                    o_dout_last,

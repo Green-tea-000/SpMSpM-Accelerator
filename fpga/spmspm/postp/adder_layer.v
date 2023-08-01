@@ -29,7 +29,7 @@ module Adder_Layer #(parameter VALUE_WIDTH = 32,
                       output wire [MERGE_WAYS - 1 : 0]               al_output_empty,
                       output wire [MERGE_WAYS - 1 : 0]               al_output_full,
                       output wire [MERGE_WAYS - 1 : 0]               al_output_rvalid,
-                      input  wire [VALID_DATA_CNT_WIDTH-1 : 0]       al_output_credit_out,
+                      output wire [VALID_DATA_CNT_WIDTH-1 : 0]       al_output_credit_out,
                       output wire [AL_FIFO_CREDIT_WIDTH-1 : 0]       al_output_credit_counter);
 
     genvar gen_i;
@@ -145,7 +145,7 @@ module Adder_Layer #(parameter VALUE_WIDTH = 32,
 // rotate
     always@(posedge clk) begin
         if(rst) begin
-            al_barrel_nshift_reg <= {($clog2(MERGE_WAYS)){1'b0}};;
+            al_barrel_nshift_reg <= {($clog2(MERGE_WAYS)){1'b0}};
         end
 
         else begin
