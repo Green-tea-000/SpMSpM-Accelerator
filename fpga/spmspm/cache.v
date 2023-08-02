@@ -2,7 +2,8 @@ module Cache #(
                parameter INDEX_WIDTH = 8,
                parameter TAG_WIDTH   = 8,
                parameter LINE_WIDTH  = 512,
-               parameter N_WAYS      = 4)
+               parameter N_WAYS      = 4,
+               parameter MEM_TYPE    = "BRAM")
     (
      input  wire                     clk,
      input  wire                     i_rst,
@@ -87,7 +88,7 @@ module Cache #(
             end
 
 
-            MemoryURAM #(
+            MemoryAuto #(
                          .ADDR_WIDTH(INDEX_WIDTH),
                          .DATA_WIDTH(WAY_WIDTH))
             way_mem (
@@ -126,9 +127,10 @@ module Cache #(
             assign cache_mem_waddr = i_index;
             assign cache_mem_din = {1'b1, i_tag, i_data};
 
-            MemoryURAM #(
-                         .ADDR_WIDTH(INDEX_WIDTH),
-                         .DATA_WIDTH(1+TAG_WIDTH+LINE_WIDTH))
+            MemoryCustom #(
+                           .ADDR_WIDTH(INDEX_WIDTH),
+                           .DATA_WIDTH(1+TAG_WIDTH+LINE_WIDTH),
+                           .MEM_TYPE(MEM_TYPE))
             cache_mem (
                        .clk(clk),
                        .i_rst(i_rst),

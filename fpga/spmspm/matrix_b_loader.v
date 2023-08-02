@@ -415,7 +415,8 @@ module MatrixBLoader
             .INDEX_WIDTH(RPTR_CACHE_INDEX_WIDTH),
             .TAG_WIDTH(RPTR_CACHE_TAG_WIDTH),
             .LINE_WIDTH(HBM_DATA_WIDTH),
-            .N_WAYS(RPTR_CACHE_N_WAYS))
+            .N_WAYS(RPTR_CACHE_N_WAYS),
+            .MEM_TYPE("BRAM"))
     ptr_cache (
                .clk(clk),
                .i_rst(i_rst),
@@ -438,7 +439,8 @@ module MatrixBLoader
             .INDEX_WIDTH(CV_CACHE_INDEX_WIDTH),
             .TAG_WIDTH(CV_CACHE_TAG_WIDTH),
             .LINE_WIDTH(HBM_DATA_WIDTH),
-            .N_WAYS(CV_CACHE_N_WAYS))
+            .N_WAYS(CV_CACHE_N_WAYS),
+            .MEM_TYPE("URAM"))
     cv_cache (
               .clk(clk),
               .i_rst(i_rst),
