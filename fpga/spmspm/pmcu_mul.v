@@ -84,7 +84,7 @@ module PMCUMul #(
 
     localparam LWMT_WAY_COUNTER_WIDTH = $clog2(LWMT_N_WAYS);
 
-    localparam MA_FIFO_ADDR_WIDTH = 4;
+    localparam MA_FIFO_ADDR_WIDTH = 6;
 
     // burst length max = 2**(MBL_BURST_WIDTH-1)
     // current implementation: MB_FIFO_ADDR_WIDTH_L must be equal to (MBL_BURST_WIDTH-1)
