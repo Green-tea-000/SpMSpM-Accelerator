@@ -26,6 +26,13 @@ module PMCUMul #(
                  parameter MBL_CV_BLK_NUM_WIDTH = $clog2(MBL_CV_BLK_NUM_MAX + 1),
                  parameter MBL_CV_BLK_OFFSET_WIDTH = $clog2(MBL_CV_BLK_NUM_MAX),
                  parameter MBL_CV_BLK_BASE_WIDTH = $clog2((MBL_NNZ_MAX+MBL_CV_BLK_SIZE-1)/MBL_CV_BLK_SIZE),
+                 // FIFOs storing nonzeros from matrix A loader
+                 //   - length = 2^MA_FIFO_ADDR_WIDTH
+                 //   - let n be the maximum number of nonzeros in a row of matrix A
+                 //   - MA_FIFO_ADDR_WIDTH should be set so that the following condition is satisfied:
+                 //     (LWMT_N_WAYS + 2^MA_FIFO_ADDR_WIDTH) * MT_N_WAYS > n
+                 //   - ref: https://artic-hq.slack.com/archives/C01SGD9B3B3/p1692846401196419
+                 parameter MA_FIFO_ADDR_WIDTH = 6,
                  // LWMT_N_WAYS must be a power of 2
                  parameter LWMT_N_WAYS = 4)
     (
@@ -83,8 +90,6 @@ module PMCUMul #(
     localparam STATE_WAIT_MBL = 2'h3;
 
     localparam LWMT_WAY_COUNTER_WIDTH = $clog2(LWMT_N_WAYS);
-
-    localparam MA_FIFO_ADDR_WIDTH = 6;
 
     // burst length max = 2**(MBL_BURST_WIDTH-1)
     // current implementation: MB_FIFO_ADDR_WIDTH_L must be equal to (MBL_BURST_WIDTH-1)

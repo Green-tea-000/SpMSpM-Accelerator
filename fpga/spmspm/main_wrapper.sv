@@ -63,6 +63,13 @@ module MainWrapper
     parameter CV_CACHE_TAG_WIDTH     = CV_CACHE_ADDR_WIDTH-CV_CACHE_INDEX_WIDTH-CV_BLK_IDX_WIDTH,
     parameter CV_CACHE_N_WAYS        = 2,
     ////// PMCUs
+    // FIFOs storing nonzeros from matrix A loader
+    //   - length = 2^MA_FIFO_ADDR_WIDTH
+    //   - let n be the maximum number of nonzeros in a row of matrix A
+    //   - MA_FIFO_ADDR_WIDTH should be set so that the following condition is satisfied:
+    //     (LWMT_N_WAYS + 2^MA_FIFO_ADDR_WIDTH) * MT_N_WAYS > n
+    //   - ref: https://artic-hq.slack.com/archives/C01SGD9B3B3/p1692846401196419
+    parameter MA_FIFO_ADDR_WIDTH     = 6,
     // lightweight merge tree (LWMT): LWMT_N_WAYS must be a power of 2
     parameter LWMT_N_WAYS            = 4,
     parameter LWMT_IFIFO_ADDR_WIDTH  = 3,
@@ -242,6 +249,7 @@ module MainWrapper
            .CV_CACHE_INDEX_WIDTH(CV_CACHE_INDEX_WIDTH),
            .CV_CACHE_TAG_WIDTH(CV_CACHE_TAG_WIDTH),
            .CV_CACHE_N_WAYS(CV_CACHE_N_WAYS),
+           .MA_FIFO_ADDR_WIDTH(MA_FIFO_ADDR_WIDTH),
            .LWMT_N_WAYS(LWMT_N_WAYS),
            .LWMT_IFIFO_ADDR_WIDTH(LWMT_IFIFO_ADDR_WIDTH),
            .LWMT_OFIFO_ADDR_WIDTH(LWMT_OFIFO_ADDR_WIDTH),
