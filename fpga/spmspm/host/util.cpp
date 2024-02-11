@@ -100,7 +100,7 @@ namespace spm {
         std::string str_val;
         int ptr;
         int idx;
-        int val;
+        float val;
 
         ptr_file.open(filepath_ptr, std::ios::in);
         idxval_file.open(filepath_idxval, std::ios::in);
