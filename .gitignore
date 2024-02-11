@@ -29,6 +29,7 @@ fpga/spmspm/.ipcache/
 fpga/spmspm/_x/
 fpga/spmspm/host_krnl_mt
 fpga/spmspm/host_krnl_main
+fpga/spmspm/zynq_host_krnl_main
 fpga/spmspm/*.ltx
 fpga/spmspm/*.xclbin*
 fpga/spmspm/*.log
