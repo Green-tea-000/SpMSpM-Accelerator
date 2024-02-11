@@ -5,18 +5,22 @@
 #include "experimental/xrt_uuid.h"
 
 #include "util.h"
+#include <thread>
 
 
 int main(int argc, char *argv[]) {
-    std::string filepath_ma_rptr = "datagen/spmdata/randmat_ptr.csv";
-    std::string filepath_ma_cv = "datagen/spmdata/randmat_idxval.csv";
+    // std::string filepath_ma_rptr = "datagen/spmdata/randmat_ptr.csv";
+    // std::string filepath_ma_cv = "datagen/spmdata/randmat_idxval.csv";
+    std::string filepath_ma_rptr = "datagen/spmdata/af23560_ptr.csv";
+    std::string filepath_ma_cv = "datagen/spmdata/af23560_idxval.csv";
     spm::SparseMatrix ma;
     uint32_t ma_row_num;
     std::vector<uint8_t> ma_rptr_bin;
     std::vector<uint8_t> ma_cv_bin;
     int ma_cv_last_blk_size;
 
-    std::string filepath_mb = "datagen/spmdata/randmat";
+    // std::string filepath_mb = "datagen/spmdata/randmat";
+    std::string filepath_mb = "datagen/spmdata/af23560";
     int mb_hbm_channels = MBL_N_HBM_CHANNELS;
     std::vector<spm::SparseMatrix> mb;
     std::vector<std::vector<uint8_t>> mb_rptr_bin;
@@ -109,11 +113,6 @@ int main(int argc, char *argv[]) {
     uint8_t* obuf_cv = buffer_mc_cv.map<uint8_t*>();
 
 
-    // create kernel runner instances (matrix A)
-    xrt::run run_ma_rptr(kernel_matrix_a_rptr);
-    xrt::run run_ma_cv(kernel_matrix_a_cv);
-
-
     // write data into device buffers
     std::cout << "transfer data into device buffers\n";
     buffer_ma_rptr.write(ma_rptr_bin.data());
@@ -128,6 +127,18 @@ int main(int argc, char *argv[]) {
     }
 
 
+    // create kernel runner instances (matrix A)
+    xrt::run run_ma_rptr(kernel_matrix_a_rptr);
+    xrt::run run_ma_cv(kernel_matrix_a_cv);
+
+    // create kernel runner instances (matrix C)
+    xrt::run run_mc_rptr(kernel_matrix_c_rptr);
+    xrt::run run_mc_cv(kernel_matrix_c_cv);
+
+    // create kernel runner instances (main)
+    xrt::run run_main(kernel_krnl_main);
+
+
     // set kernel arguments (matrix A)
     run_ma_rptr.set_arg(1, buffer_ma_rptr);
     run_ma_rptr.set_arg(2, ma_rptr_bin.size());
@@ -135,19 +146,30 @@ int main(int argc, char *argv[]) {
     run_ma_cv.set_arg(3, ma_cv_bin.size());
     run_ma_cv.set_arg(4, ma_cv_last_blk_size);
 
+    // set kernel arguments (matrix C)
+    run_mc_rptr.set_arg(1, buffer_mc_rptr);
+    run_mc_cv.set_arg(1, buffer_mc_cv);
 
-    // kernel execution (matrix B and matrix C)
-    // kernel_matrix_a_rptr/cv will be started later (for more accurate execution time measurement)
+    // set kernel arguments (main)
+    run_main.set_arg(0, ma_row_num);
+
+
     std::cout << "start kernels\n";
-    xrt::run run_main = kernel_krnl_main(ma_row_num);
-    xrt::run run_mc_rptr = kernel_matrix_c_rptr(nullptr, buffer_mc_rptr);
-    xrt::run run_mc_cv = kernel_matrix_c_cv(nullptr, buffer_mc_cv);
+
+
+    // create kernel runner instances + set kernel arguments + start kernels (matrix B)
+    // [auto-restarting kernels]
     std::vector<xrt::run> run_mb;
     run_mb.resize(mb_hbm_channels);
     for (int i = 0; i < mb_hbm_channels; i++) {
         run_mb[i] = kernel_matrix_b[i](xrt::autostart{0}, nullptr, nullptr, buffer_mb_rptr[i], buffer_mb_cv[i]);
     }
 
+
+    run_main.start();
+
+    run_mc_rptr.start();
+    run_mc_cv.start();
 
     // for measuring execution time (start timestamp)
     std::chrono::steady_clock::time_point start_timestamp = std::chrono::steady_clock::now();
