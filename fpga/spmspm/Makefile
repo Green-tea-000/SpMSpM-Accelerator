@@ -122,8 +122,9 @@ IP_DIR := vivado_ip
 KRNL_DIR := vivado_krnl
 
 # alveo u55c
-# PART := xcu55c-fsvh2892-2L-e
-# PLATFORM := xilinx_u55c_gen3x16_xdma_3_202210_1
+PART := xcu55c-fsvh2892-2L-e
+PLATFORM := xilinx_u55c_gen3x16_xdma_3_202210_1
+
 # alveo u50 (ACRi room)
 # PART := xcu50-fsvh2104-2-e
 # PLATFORM := xilinx_u50_gen3x16_xdma_201920_3
@@ -134,8 +135,8 @@ KRNL_DIR := vivado_krnl
 
 # zcu106 board (custom platform created by refering to the URL below)
 # https://github.com/Xilinx/Vitis-Tutorials/tree/2022.2/Vitis_Platform_Creation/Design_Tutorials/02-Edge-AI-ZCU104
-PART := xczu7ev-ffvc1156-2-e
-PLATFORM := /home/thiem/sparse/fpga/spmspm/platform/zcu106_custom_platform_hw.xsa
+# PART := xczu7ev-ffvc1156-2-e
+# PLATFORM := /home/thiem/petalinux/pfm_zcu106/zcu106_vitis_pfm_20222/export/zcu106_vitis_pfm_20222/zcu106_vitis_pfm_20222.xpfm
 
 # TARGET can be hw or hw_emu
 # ref: https://docs.xilinx.com/r/en-US/ug1393-vitis-application-acceleration/System-Hardware-Target
@@ -225,6 +226,23 @@ build_sw: $(EXECUTABLE)_$(TARGET)
 
 $(EXECUTABLE)_$(TARGET):
 	$(CXX) -o $(EXECUTABLE) $(HOST_SRCS) $(CXXFLAGS) $(LDFLAGS)
+
+
+##### host program (petalinux on zynq)
+
+ZYNQ_CXX := $(CXX)
+ZYNQ_CXXFLAGS := -std=c++17 -Wno-deprecated-declarations
+ZYNQ_CXXFLAGS += -I/home/thiem/petalinux/sdk_zcu106/sysroots/cortexa72-cortexa53-xilinx-linux/usr/include/xrt
+ZYNQ_LDFLAGS := -lxrt_coreutil
+
+ZYNQ_EXECUTABLE  := zynq_host_krnl_main
+
+ZYNQ_HOST_SRCS   := ./host/host_krnl_main.cpp ./host/util.cpp
+
+zynq_build_sw: $(ZYNQ_EXECUTABLE)_$(TARGET)
+
+$(ZYNQ_EXECUTABLE)_$(TARGET):
+	$(ZYNQ_CXX) -o $(ZYNQ_EXECUTABLE) $(ZYNQ_HOST_SRCS) $(ZYNQ_CXXFLAGS) $(ZYNQ_LDFLAGS)
 
 
 ###### clean up
