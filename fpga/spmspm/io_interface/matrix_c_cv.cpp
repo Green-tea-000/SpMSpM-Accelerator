@@ -17,6 +17,11 @@
 #define LAST_COL_MSB     (AXIS_MC_CV_WIDTH-1)
 #define LAST_COL_LSB     (AXIS_MC_CV_WIDTH-COL_WIDTH)
 
+// #define BURST_LENGTH       8
+// #define STREAM_COUNT_DEPTH 8
+// #define STREAM_BUF_DEPTH   (STREAM_COUNT_DEPTH * BURST_LENGTH)
+
+
 extern "C" {
     void matrix_c_cv (hls::stream<ap_axiu<AXIS_MC_CV_WIDTH, 0, 0, 0>>& stream_from_accel,
                       ap_uint<AXIS_MC_CV_WIDTH> *mem, unsigned long long& n) {
@@ -38,4 +43,63 @@ extern "C" {
 
         n = i;
     }
+
+
+//     typedef struct matrix_c_cv_data {
+//         ap_uint<AXIS_MC_CV_WIDTH> data;
+//         ap_uint<1> last;
+//     } matrix_c_cv_data_t;
+
+//     void matrix_c_cv_stream_buf(hls::stream<ap_axiu<AXIS_MC_CV_WIDTH, 0, 0, 0>>& stream_from_accel,
+//                                 hls::stream<matrix_c_cv_data_t>& stream_buf,
+//                                 hls::stream<unsigned int>& stream_count) {
+//         unsigned int count = 0;
+//         ap_axiu<AXIS_MC_CV_WIDTH, 0, 0, 0> stream_data;
+//         ap_uint<1> last = 0;
+
+//         do {
+// #pragma HLS PIPELINE
+//             stream_data = stream_from_accel.read();
+//             last = (stream_data.data.range(LAST_COL_MSB, LAST_COL_LSB) == 0xFFFFFFFF)? 1 : 0;
+//             matrix_c_cv_data_t data = {stream_data.data, last};
+//             stream_buf.write(data);
+//             count++;
+
+//             if (count >= BURST_LENGTH || last == 1) {
+//                 stream_count.write(count);
+//                 count = 0;
+//             }
+//         } while (last == 0);
+//     }
+
+//     void matrix_c_cv_mem_write(hls::stream<matrix_c_cv_data_t>& stream_buf,
+//                                hls::stream<unsigned int>& stream_count,
+//                                ap_uint<AXIS_MC_CV_WIDTH> *mem,
+//                                unsigned long long& n) {
+//         matrix_c_cv_data_t data;
+
+//         n = 0;
+
+//         do {
+//             unsigned int count = stream_count.read();
+//             for (unsigned int i = 0; i < count; i++) {
+// #pragma HLS PIPELINE
+//                 data = stream_buf.read();
+//                 mem[i] = data.data;
+//             }
+//             mem += count;
+//             n += count;
+//         } while (data.last == 0);
+//     }
+
+//     void matrix_c_cv(hls::stream<ap_axiu<AXIS_MC_CV_WIDTH, 0, 0, 0>>& stream_from_accel,
+//                      ap_uint<AXIS_MC_CV_WIDTH> *mem, unsigned long long& n) {
+// #pragma HLS DATAFLOW
+
+//         hls::stream<matrix_c_cv_data_t, STREAM_BUF_DEPTH> stream_buf;
+//         hls::stream<unsigned int, STREAM_COUNT_DEPTH> stream_count;
+
+//         matrix_c_cv_stream_buf(stream_from_accel, stream_buf, stream_count);
+//         matrix_c_cv_mem_write(stream_buf, stream_count, mem, n);
+//     }
 }
