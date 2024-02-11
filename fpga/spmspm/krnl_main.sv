@@ -71,7 +71,7 @@ module KrnlMain
     //   - ref: https://artic-hq.slack.com/archives/C01SGD9B3B3/p1692846401196419
     parameter MA_FIFO_ADDR_WIDTH        = 6,
     // lightweight merge tree (LWMT): LWMT_N_WAYS must be a power of 2
-    parameter LWMT_N_WAYS               = 4,
+    parameter LWMT_N_WAYS               = 8,
     parameter LWMT_IFIFO_ADDR_WIDTH     = 3,
     parameter LWMT_OFIFO_ADDR_WIDTH     = 10,
     ////// high-performance merge tree (MT)
@@ -88,7 +88,7 @@ module KrnlMain
     parameter MT_TAIL_BIT               = VAL_WIDTH + COL_WIDTH + ROW_WIDTH,
     parameter MT_VALID_BIT              = VAL_WIDTH + COL_WIDTH + ROW_WIDTH + 1,
     parameter MT_CAS_PIPELINED          = "no",
-    parameter MT_N_WAYS                 = 8,
+    parameter MT_N_WAYS                 = 4,
     parameter MT_MERGE_FIFO_LEN         = 8,
     parameter int MT_I_CREDIT_WIDTH     = $clog2(MT_N_WAYS + 1),
     parameter int MT_O_CREDIT_WIDTH     = $clog2(2 + 1),

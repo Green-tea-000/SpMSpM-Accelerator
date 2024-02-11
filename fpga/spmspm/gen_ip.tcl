@@ -122,7 +122,7 @@ create_ip -name axis_clock_converter \
     -dir ./${IP_DIR}
 
 set_property -dict [list \
-                        CONFIG.TDATA_NUM_BYTES {32} \
+                        CONFIG.TDATA_NUM_BYTES {16} \
                         CONFIG.IS_ACLK_ASYNC {1} \
                         CONFIG.SYNCHRONIZATION_STAGES {3}] \
     [get_ips axis_cdc_sync_mc_rptr]
@@ -130,7 +130,7 @@ set_property -dict [list \
 generate_target all [get_files ./${IP_DIR}/axis_cdc_sync_mc_rptr/axis_cdc_sync_mc_rptr.xci]
 
 
-##### clock synchronizer for axi stream signals (matrix C - row pointer)
+##### clock synchronizer for axi stream signals (matrix C - column-value)
 create_ip -name axis_clock_converter \
     -vendor xilinx.com \
     -library ip \
@@ -139,7 +139,7 @@ create_ip -name axis_clock_converter \
     -dir ./${IP_DIR}
 
 set_property -dict [list \
-                        CONFIG.TDATA_NUM_BYTES {64} \
+                        CONFIG.TDATA_NUM_BYTES {32} \
                         CONFIG.IS_ACLK_ASYNC {1} \
                         CONFIG.SYNCHRONIZATION_STAGES {3}] \
     [get_ips axis_cdc_sync_mc_cv]

@@ -1,11 +1,11 @@
 #ifndef __UTIL__
 #define __UTIL__
 
-// note: if MT_N_WAYS is set to smaller than 8 (i.e. equal to 4),
-// it is necessary to modify the definitions of MC_RPTR_SIZE_MAX and MC_CV_SIZE_MAX
+// note: after changing MT_N_WAYS,
+// it might be necessary to increase MC_RPTR_SIZE_MAX and MC_CV_SIZE_MAX
 
 #define MBL_N_HBM_CHANNELS 4
-#define MT_N_WAYS          8
+#define MT_N_WAYS          4
 
 #define FP_PRECISION 6
 
@@ -25,11 +25,8 @@
 #define AXIS_MC_RPTR_WIDTH (MT_N_WAYS * RPTR_WIDTH)
 #define AXIS_MC_CV_WIDTH   (MT_N_WAYS * CV_WIDTH)
 
-#define MC_RPTR_SIZE_MAX   ((AXIS_MC_RPTR_WIDTH / 8) * 1000000 / (MT_N_WAYS / 8))
-#define MC_CV_SIZE_MAX     ((AXIS_MC_CV_WIDTH / 8) * 2500000 / (MT_N_WAYS / 8))
-
-// #define MC_RPTR_SIZE_MAX   ((AXIS_MC_RPTR_WIDTH / 8) * 32 / (MT_N_WAYS / 8))
-// #define MC_CV_SIZE_MAX     ((AXIS_MC_CV_WIDTH / 8) * 2048 / (MT_N_WAYS / 8))
+#define MC_RPTR_SIZE_MAX   ((AXIS_MC_RPTR_WIDTH / 8) * 8192)
+#define MC_CV_SIZE_MAX     ((AXIS_MC_CV_WIDTH / 8) * 1048576)
 
 #include <cassert>
 #include <iostream>

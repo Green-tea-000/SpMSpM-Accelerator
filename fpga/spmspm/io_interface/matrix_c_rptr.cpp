@@ -8,7 +8,7 @@
 // AXI stream data width
 // ref: https://docs.xilinx.com/r/en-US/ug1399-vitis-hls/Overview-of-Arbitrary-Precision-Integer-Data-Types
 
-#define MT_N_WAYS          8
+#define MT_N_WAYS          4
 #define RPTR_WIDTH         32
 #define AXIS_MC_RPTR_WIDTH (MT_N_WAYS * RPTR_WIDTH)
 
