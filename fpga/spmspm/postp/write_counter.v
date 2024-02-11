@@ -28,7 +28,6 @@ module Write_Counter #(parameter VALUE_WIDTH = 64,
     reg   [FINAL_ELEM_WIDTH-1:0]         wc_last_cnt;
     reg   [ROW_WIDTH-1:0]                wc_last_rowid;
     reg                                  wc_terminator;  // if 1, output only (istail, isvalid) = (1, 1)
-    reg   [$clog2(MERGE_WAYS) : 0]       wc_last_id;
 
    
     wire wc_exist_valid = wc_input_isvalid[0]; 
@@ -156,21 +155,7 @@ module Write_Counter #(parameter VALUE_WIDTH = 64,
             end
         end
     endgenerate
-    
-    // wc_last_id
-    always@(posedge clk) begin
-        if(rst) begin
-            wc_last_id <= 0;
-        end
-        
-        else begin
-            for(loop_j = 0; loop_j <MERGE_WAYS; loop_j = loop_j + 1) begin
-                if(wc_input_isvalid[loop_j] ^ wc_input_isvalid[loop_j + 1]) begin
-                    wc_last_id <= loop_j;
-                end
-            end
-        end
-    end
+
 
     // wc_last_cnt and wc_last_rowid
     always@(posedge clk) begin

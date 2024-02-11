@@ -133,8 +133,10 @@ module OutputManagerIdval #(
     // id_val
     generate
         for(gen_i = 0 ; gen_i < MERGE_WAYS; gen_i = gen_i + 1) begin
-            SyncFIFOBRAM_2  #(.DEPTH(VALUE_INDEX_FIFO_DEPTH),
-                            .DATA_WIDTH(IDVAL_WIDTH))
+            SyncFIFOBRAM_2  #(.INIT_FILE(""),
+                            .DEPTH(VALUE_INDEX_FIFO_DEPTH),
+                            .DATA_WIDTH(IDVAL_WIDTH),
+                            .ADDR_WIDTH($clog2(VALUE_INDEX_FIFO_DEPTH)))
             idval_fifo( .clk    (clk),
                         .i_rst  (rst),
                         .i_wen  (omi_barrel_odata_wire[gen_i*(IDVAL_WIDTH+1)]),

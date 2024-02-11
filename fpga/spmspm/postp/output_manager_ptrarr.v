@@ -213,8 +213,10 @@ module OutputManagerPtrarr #(
             assign omp_fifo_wen = omp_barrel_odata_wire[gen_i*PTRARR_DATA_WIDTH+1] | 
                                 (omp_barrel_odata_wire [gen_i*PTRARR_DATA_WIDTH] && (omp_barrel_odata_wire[gen_i*PTRARR_DATA_WIDTH+ROW_WIDTH+2 +: ROW_WIDTH] != 0));
             
-            SyncFIFOBRAM_2  #(.DEPTH(POINTER_FIFO_DEPTH),
-                            .DATA_WIDTH(PTRARR_DATA_WIDTH)
+            SyncFIFOBRAM_2  #(.INIT_FILE(""),
+                            .DEPTH(POINTER_FIFO_DEPTH),
+                            .DATA_WIDTH(PTRARR_DATA_WIDTH),
+                            .ADDR_WIDTH($clog2(POINTER_FIFO_DEPTH))
                            )
             ptrarr_fifo( .clk   (clk),
                         .i_rst  (rst),

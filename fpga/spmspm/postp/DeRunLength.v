@@ -43,7 +43,8 @@ module De_RunLen #(
     wire                                  drl_fifo_out_rvalid;
 
     reg  [1:0]                            drl_empty_state_reg; // 00: not detected first valid,      01: found only first valid, 
-                                                               // 10: first valid, but not drl_valid 11: else 
+                                                               // 10: first valid, but not drl_valid 11: else
+    wire                                  drl_ififo_ren;
     wire                                  drl_ififo_empty;
 
     reg [ROW_WIDTH-1 : 0]                 drl_fifo_out_cnt_reg;
@@ -59,7 +60,6 @@ module De_RunLen #(
     reg  [ROW_WIDTH-1 : 0]                drl_cnt_reg;  // {drl_input_cnt, drl_input_istail}
     reg  [ROW_WIDTH-1 : 0]                drl_nwrr_reg;
     reg                                   drl_cnt_istail_reg;
-    reg                                   drl_cnt_isvalid_reg;
     
     wire [ROW_WIDTH-1 : 0]                drl_write_min;
     wire                                  drl_isnwrr_min;
@@ -111,8 +111,10 @@ module De_RunLen #(
     assign drl_write_min  = ((drl_nwrr_reg <= MERGE_WAYS) && (drl_nwrr_reg <= drl_ofifo_credit_counter_reg)) ?    
                              (drl_nwrr_reg) : ((MERGE_WAYS <= drl_ofifo_credit_counter_reg) ? MERGE_WAYS : drl_ofifo_credit_counter_reg);
 
-    SyncFIFOBRAM_2  #(.DEPTH     (DRLI_DEPTH),
-                    .DATA_WIDTH(ROW_WIDTH+ROW_WIDTH+2)
+    SyncFIFOBRAM_2  #(.INIT_FILE(""),
+                    .DEPTH     (DRLI_DEPTH),
+                    .DATA_WIDTH(ROW_WIDTH+ROW_WIDTH+2),
+                    .ADDR_WIDTH($clog2(DRLI_DEPTH))
                            )
      drl_input_fifo(.clk    (clk),
                     .i_rst  (rst),
@@ -121,7 +123,7 @@ module De_RunLen #(
                     .i_ren  (drl_ififo_ren),
                     .o_data (drl_fifo_out_data),
                     .o_empty(drl_ififo_empty),
-                    //.o_full (omp_output_full[gen_i]),
+                    .o_full (),
                     .o_rvalid(drl_fifo_out_rvalid)
                     );
     
@@ -153,7 +155,6 @@ module De_RunLen #(
             drl_cnt_reg         <= {(ROW_WIDTH){1'b0}};
             drl_nwrr_reg        <= {(ROW_WIDTH){1'b0}};
             drl_cnt_istail_reg  <= 1'b0;
-            drl_cnt_isvalid_reg <= 1'b0;
         end
 
         else begin
@@ -161,14 +162,12 @@ module De_RunLen #(
                 drl_cnt_reg         <= drl_fifo_out_data[ROW_WIDTH + 2 +: ROW_WIDTH];
                 drl_nwrr_reg        <= drl_fifo_out_data[            2 +: ROW_WIDTH];
                 drl_cnt_istail_reg  <= drl_fifo_out_data[1];
-                drl_cnt_isvalid_reg <= drl_fifo_out_data[0];
             end
             
             else begin
                 drl_cnt_reg         <= drl_cnt_reg;
                 drl_nwrr_reg        <= drl_nwrr_reg - drl_write_min;
                 drl_cnt_istail_reg  <= drl_cnt_istail_reg;
-                drl_cnt_isvalid_reg <= drl_cnt_isvalid_reg;
             end
         end
     end
@@ -270,8 +269,10 @@ module De_RunLen #(
     generate
         for(gen_i = 0; gen_i < MERGE_WAYS; gen_i = gen_i + 1) begin
             SyncFIFOBRAM_2 #(
+                    .INIT_FILE(""),
                     .DEPTH(DRLO_DEPTH),
-                    .DATA_WIDTH(ROW_WIDTH + 1))
+                    .DATA_WIDTH(ROW_WIDTH + 1),
+                    .ADDR_WIDTH($clog2(DRLO_DEPTH)))
             drl_fifo(
                     .clk     (clk),
                     .i_rst   (rst),

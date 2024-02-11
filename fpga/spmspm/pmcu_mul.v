@@ -425,7 +425,6 @@ module PMCUMul #(
             //   - start index in first HBM data block
             //   - end index in last HBM data block
             reg  [MBL_CV_BLK_BASE_WIDTH-1 : 0] blk_base;
-            reg  [MBL_CV_BLK_NUM_WIDTH-1 : 0]  blk_num;
             reg  [MBL_CV_BLK_IDX_WIDTH-1 : 0]  blk_sidx;
             reg  [MBL_CV_BLK_IDX_WIDTH-1 : 0]  blk_eidx;
 
@@ -496,7 +495,6 @@ module PMCUMul #(
                     state_mbl <= STATE_MBL_IDLE;
                     mbl_burst_len <= 0;
                     blk_base <= 0;
-                    blk_num <= 0;
                     blk_sidx <= 0;
                     blk_eidx <= 0;
                     blk_counter <= 0;
@@ -509,7 +507,6 @@ module PMCUMul #(
                             mbl_burst_len <= 0;
 
                             blk_base <= 0;
-                            blk_num <= 0;
                             blk_sidx <= 0;
                             blk_eidx <= 0;
 
@@ -557,7 +554,6 @@ module PMCUMul #(
                         end
                         STATE_MBL_WAIT_BLK_INFO: begin
                             blk_base <= mbl_cv_blk_base;
-                            blk_num <= mbl_cv_blk_num;
                             blk_sidx <= mbl_cv_blk_sidx;
                             blk_eidx <= mbl_cv_blk_eidx;
 

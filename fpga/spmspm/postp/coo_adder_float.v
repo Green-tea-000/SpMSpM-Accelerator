@@ -54,7 +54,6 @@ module Coo_Adder_Float #(
     reg  [VALUE_WIDTH-1 : 0] ca_last_val_reg;
     reg  [ROW_WIDTH-1 : 0]   ca_last_row_reg;
     reg  [COL_WIDTH-1 : 0]   ca_last_col_reg;
-    reg                      ca_last_istail_reg;
     reg                      ca_last_isvalid_reg;
 
     wire [VALUE_WIDTH-1 : 0] ca_ofifo_val_wire     [MERGE_WAYS-1 : 0];
@@ -152,8 +151,10 @@ module Coo_Adder_Float #(
                                          ca_input_istail[gen_i], 
                                          ca_input_isvalid[gen_i]};
 
-            SyncFIFOBRAM_2  #(.DEPTH      (CAF_FIFO_DEPTH),
-                            .DATA_WIDTH (COO_DATA_WIDTH))
+            SyncFIFOBRAM_2  #(.INIT_FILE(""),
+                            .DEPTH      (CAF_FIFO_DEPTH),
+                            .DATA_WIDTH (COO_DATA_WIDTH),
+                            .ADDR_WIDTH ($clog2(CAF_FIFO_DEPTH)))
               ca_merge_fifo(.clk     (clk),
                             .i_rst   (rst),
                             .i_wen   (ca_input_wen && ca_input_isvalid[0]),
@@ -161,8 +162,8 @@ module Coo_Adder_Float #(
                             .i_ren   (ca_ififo_ren_wire),
                             .o_data  (ca_fifo_odata_wire),
                             .o_empty (ca_output_empty[gen_i]),
-                            .o_full  (ca_output_full[gen_i])
-                            //.o_rvalid(ca_output_rvalid[gen_i])
+                            .o_full  (ca_output_full[gen_i]),
+                            .o_rvalid()
                             );
             
             assign ca_ofifo_val_wire    [gen_i] = ca_fifo_odata_wire[ROW_WIDTH+COL_WIDTH+2 +: VALUE_WIDTH];
@@ -266,7 +267,6 @@ module Coo_Adder_Float #(
             ca_last_val_reg     <= {(VALUE_WIDTH){1'b0}};
             ca_last_row_reg     <= {(COL_WIDTH){1'b0}};
             ca_last_col_reg     <= {(ROW_WIDTH){1'b0}};
-            ca_last_istail_reg  <= 1'b0;
             ca_last_isvalid_reg <= 1'b0;
         end
 
@@ -276,7 +276,6 @@ module Coo_Adder_Float #(
                     ca_last_val_reg     <= ca_ofifo_val_wire    [loop_i];
                     ca_last_row_reg     <= ca_ofifo_row_wire    [loop_i];
                     ca_last_col_reg     <= ca_ofifo_col_wire    [loop_i];
-                    ca_last_istail_reg  <= ca_ofifo_istail_wire [loop_i];
                     ca_last_isvalid_reg <= ca_ofifo_isvalid_wire[loop_i];
                 end
             end
@@ -286,7 +285,6 @@ module Coo_Adder_Float #(
                     ca_last_val_reg     <= ca_ofp_val_wire    [loop_i];
                     ca_last_row_reg     <= ca_ofp_row_wire    [loop_i];
                     ca_last_col_reg     <= ca_ofp_col_wire    [loop_i];
-                    ca_last_istail_reg  <= ca_ofp_istail_wire [loop_i];
                     ca_last_isvalid_reg <= ca_ofp_isvalid_wire[loop_i];
                 end
             end

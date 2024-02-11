@@ -50,8 +50,10 @@ module InputManagerPostMerge #(
 
     generate
         for(i = 0 ; i < MERGE_WAYS; i = i + 1) begin
-            SyncFIFOBRAM_2  #(.DEPTH      (COO_FIFO_DEPTH),
-                            .DATA_WIDTH (COO_DATA_WIDTH))
+            SyncFIFOBRAM_2  #(.INIT_FILE(""),
+                            .DEPTH      (COO_FIFO_DEPTH),
+                            .DATA_WIDTH (COO_DATA_WIDTH),
+                            .ADDR_WIDTH ($clog2(COO_FIFO_DEPTH)))
             post_merge_fifo(.clk    (clk),
                             .i_rst   (rst),
                             .i_wen   (impm_input_wen),

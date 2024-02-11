@@ -71,6 +71,7 @@ module Adder_Layer #(parameter VALUE_WIDTH = 32,
                       .ROW_WIDTH(ROW_WIDTH),
                       .COL_WIDTH(COL_WIDTH),
                       .MERGE_WAYS(MERGE_WAYS),
+                      .VALID_DATA_CNT_WIDTH(VALID_DATA_CNT_WIDTH),
                       .PIPE_LINE_STAGES(PIPE_LINE_STAGES))
     AL_AN(
     .clk(clk),
@@ -92,7 +93,8 @@ module Adder_Layer #(parameter VALUE_WIDTH = 32,
     Zero_Eliminator #(.VALUE_WIDTH(VALUE_WIDTH),
                     .ROW_WIDTH    (ROW_WIDTH),
                     .COL_WIDTH    (COL_WIDTH),
-                    .MERGE_WAYS   (MERGE_WAYS))
+                    .MERGE_WAYS   (MERGE_WAYS),
+                    .VALID_DATA_CNT_WIDTH(VALID_DATA_CNT_WIDTH))
     zero_elim (.clk           (clk),
         .rst                  (rst),
         .ze_input_val         (al_anoutput_val),
@@ -192,8 +194,10 @@ module Adder_Layer #(parameter VALUE_WIDTH = 32,
 // coo_fifo
     generate
         for(gen_i = 0 ; gen_i < MERGE_WAYS; gen_i = gen_i + 1) begin
-            SyncFIFOBRAM_2  #(.DEPTH(AL_FIFO_DEPTH),
-                            .DATA_WIDTH(COO_DATA_WIDTH))
+            SyncFIFOBRAM_2  #(.INIT_FILE(""),
+                            .DEPTH(AL_FIFO_DEPTH),
+                            .DATA_WIDTH(COO_DATA_WIDTH),
+                            .ADDR_WIDTH($clog2(AL_FIFO_DEPTH)))
             al_fifo(.clk    (clk),
                     .i_rst  (rst),
                     .i_wen  (al_barrel_odata_wire[gen_i*COO_DATA_WIDTH]),

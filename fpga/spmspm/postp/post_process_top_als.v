@@ -180,6 +180,12 @@ module PostProcess#(
     reg [3:0]                              fifo_idval_tail_existed_reg;
     reg [3:0]                              fifo_ptrarr_tail_existed_reg;
     localparam TAIL_COUNT = 3;
+
+    wire omi_input_wen;
+    wire omi_input_ren;
+
+    wire omp_input_wen;
+    wire omp_input_ren;
     
 //**************************************************************************************************************
     
@@ -207,12 +213,15 @@ module PostProcess#(
     assign output_impm_rvalid          = input_manager_pm_output_rvalid;
     
     InputManagerPostMerge #(
+                       .MATRIX_FORMAT("CSR"),
                        .VALUE_WIDTH(VALUE_WIDTH),
                        .ROW_WIDTH(ROW_WIDTH),
                        .COL_WIDTH(COL_WIDTH),
                        .MERGE_WAYS(MERGE_WAYS),
+                       .VALID_DATA_CNT_WIDTH(VALID_DATA_CNT_WIDTH),
                        .COO_FIFO_DEPTH(COO_FIFO_DEPTH),
-                       .COO_DATA_WIDTH(COO_DATA_WIDTH))
+                       .COO_DATA_WIDTH(COO_DATA_WIDTH),
+                       .COO_FIFO_CREDIT_WIDTH(COO_FIFO_CREDIT_WIDTH))
     IMPM(
      .clk(clk),
      .rst(rst),
@@ -279,6 +288,7 @@ module PostProcess#(
                       .ROW_WIDTH(ROW_WIDTH),
                       .COL_WIDTH(COL_WIDTH),
                       .MERGE_WAYS(MERGE_WAYS),
+                      .VALID_DATA_CNT_WIDTH(VALID_DATA_CNT_WIDTH),
                       .PIPE_LINE_STAGES(PIPE_LINE_STAGES))
     AN(
     .clk(clk),
@@ -300,7 +310,8 @@ module PostProcess#(
     Zero_Eliminator #(.VALUE_WIDTH(VALUE_WIDTH),
                     .ROW_WIDTH    (ROW_WIDTH),
                     .COL_WIDTH    (COL_WIDTH),
-                    .MERGE_WAYS   (MERGE_WAYS))
+                    .MERGE_WAYS   (MERGE_WAYS),
+                    .VALID_DATA_CNT_WIDTH(VALID_DATA_CNT_WIDTH))
     zero_elim (.clk           (clk),
         .rst                  (rst),
         .ze_input_val         (an_output_val),
@@ -370,12 +381,14 @@ module PostProcess#(
                             ((output_idval_tvalid_reg && output_idval_oreg_ren_wire)) ||
                             (output_idval_ofifo_ren_wire));
     
-    OutputManagerIdval #(.VALUE_WIDTH         (VALUE_WIDTH),
+    OutputManagerIdval #(.MATRIX_FORMAT("CSR"),
+                         .VALUE_WIDTH         (VALUE_WIDTH),
                          .ROW_WIDTH           (ROW_WIDTH),
                          .COL_WIDTH           (COL_WIDTH),
                          .MERGE_WAYS          (MERGE_WAYS),
                          .VALID_DATA_CNT_WIDTH(VALID_DATA_CNT_WIDTH),
                          .VALUE_INDEX_FIFO_DEPTH(VALUE_INDEX_FIFO_DEPTH),
+                         .IDVAL_WIDTH(VALUE_WIDTH + COL_WIDTH + 1),
                          .OMI_FIFO_CREDIT_WIDTH(OMI_FIFO_CREDIT_WIDTH)
                         )
                    omid(.clk(clk),
@@ -405,6 +418,7 @@ module PostProcess#(
                     .ROW_WIDTH       (ROW_WIDTH),
                     .COL_WIDTH       (COL_WIDTH),
                     .MERGE_WAYS      (MERGE_WAYS),
+                    .VALID_DATA_CNT_WIDTH(VALID_DATA_CNT_WIDTH),
                     .FINAL_ELEM_WIDTH(FINAL_ELEM_WIDTH))
     write_c(.clk                      (clk),
             .rst                      (rst),
@@ -427,7 +441,8 @@ module PostProcess#(
     Zero_Eliminator #(.VALUE_WIDTH(ROW_WIDTH),
                     .ROW_WIDTH    (ROW_WIDTH),
                     .COL_WIDTH    (ROW_WIDTH),
-                    .MERGE_WAYS   (MERGE_WAYS))
+                    .MERGE_WAYS   (MERGE_WAYS),
+                    .VALID_DATA_CNT_WIDTH(VALID_DATA_CNT_WIDTH))
     zero_elim_for_ptrarr(
         .clk                  (clk),
         .rst                  (rst),
@@ -449,7 +464,8 @@ module PostProcess#(
    assign omp_input_wen = zero_elimi_ptrarr_output_isvalid[0];    //(fifo_after_ze_output_credit_counter != 0);
    assign omp_input_ren = drl_output_wen;
     
-    OutputManagerPtrarr#(.ROW_WIDTH           (ROW_WIDTH),
+    OutputManagerPtrarr#(.MATRIX_FORMAT("CSR"),
+                        .ROW_WIDTH           (ROW_WIDTH),
                         .MERGE_WAYS           (MERGE_WAYS),
                         .VALID_DATA_CNT_WIDTH (VALID_DATA_CNT_WIDTH),
                         .POINTER_FIFO_DEPTH   (POINTER_FIFO_DEPTH),
