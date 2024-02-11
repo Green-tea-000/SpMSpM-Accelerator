@@ -24,7 +24,7 @@ module KrnlMainSim;
     //       VAL_WIDTH is set to 32, we have:
     //         n_rptrs_max = 2^15 * (512/32) = 524,288
     //         n_cv_tuples_max = 2^15 * (512/64) = 262,144
-    localparam SPMDATA_MEM_ADDR_WIDTH = 15;
+    localparam SPMDATA_MEM_ADDR_WIDTH = 16;
     localparam SPMDATA_MEM_LEN        = 2**SPMDATA_MEM_ADDR_WIDTH;
 
 
@@ -68,10 +68,10 @@ module KrnlMainSim;
     //   to support this, two signals are added:
     //     - # of HBM data blocks: to determine whether more requests are required;
     //     - offset: to determine the starting HBM data block of a request
-    localparam NNZ_MAX                = 16000000;
-    localparam ROW_NNZ_MAX            = 20000;
-    localparam ROW_NUM_MAX            = 5000000; // must be <= 2**ROW_WIDTH
-    localparam BURST_WIDTH            = 3; // burst length max = 2**(BURST_WIDTH-1)
+    localparam NNZ_MAX                = 500000;
+    localparam ROW_NNZ_MAX            = 180;
+    localparam ROW_NUM_MAX            = 24000; // must be <= 2**ROW_WIDTH
+    localparam BURST_WIDTH            = 5; // burst length max = 2**(BURST_WIDTH-1)
     localparam CV_BLK_SIZE            = HBM_DATA_WIDTH / CV_WIDTH;
     localparam CV_BLK_IDX_WIDTH       = $clog2(CV_BLK_SIZE);
     localparam CV_BLK_NUM_MAX         = (ROW_NNZ_MAX+CV_BLK_SIZE-1)/CV_BLK_SIZE + 1;
@@ -82,12 +82,12 @@ module KrnlMainSim;
     localparam RPTR_BLK_IDX_WIDTH     = $clog2(RPTR_BLK_SIZE);
     // row pointer cache
     localparam RPTR_CACHE_ADDR_WIDTH  = $clog2(ROW_NUM_MAX + 1);
-    localparam RPTR_CACHE_INDEX_WIDTH = 8;
+    localparam RPTR_CACHE_INDEX_WIDTH = 6;
     localparam RPTR_CACHE_TAG_WIDTH   = RPTR_CACHE_ADDR_WIDTH-RPTR_CACHE_INDEX_WIDTH-RPTR_BLK_IDX_WIDTH;
     localparam RPTR_CACHE_N_WAYS      = 2;
     // column-value cache
     localparam CV_CACHE_ADDR_WIDTH    = $clog2(NNZ_MAX);
-    localparam CV_CACHE_INDEX_WIDTH   = 8;
+    localparam CV_CACHE_INDEX_WIDTH   = 10;
     localparam CV_CACHE_TAG_WIDTH     = CV_CACHE_ADDR_WIDTH-CV_CACHE_INDEX_WIDTH-CV_BLK_IDX_WIDTH;
     localparam CV_CACHE_N_WAYS        = 2;
     ////// PMCUs
@@ -99,9 +99,9 @@ module KrnlMainSim;
     //   - ref: https://artic-hq.slack.com/archives/C01SGD9B3B3/p1692846401196419
     localparam MA_FIFO_ADDR_WIDTH     = 6;
     // lightweight merge tree (LWMT): LWMT_N_WAYS must be a power of 2
-    localparam LWMT_N_WAYS            = 4;
+    localparam LWMT_N_WAYS            = 8;
     localparam LWMT_IFIFO_ADDR_WIDTH  = 3;
-    localparam LWMT_OFIFO_ADDR_WIDTH  = 15;//12;
+    localparam LWMT_OFIFO_ADDR_WIDTH  = 10;
     ////// high-performance merge tree (MT)
     // each merge tree way is equipped with
     // 2 input merge FIFOs of length MT_MERGE_FIFO_LEN
@@ -115,9 +115,9 @@ module KrnlMainSim;
     localparam MT_ROW_LSB             = VAL_WIDTH + COL_WIDTH;
     localparam MT_TAIL_BIT            = VAL_WIDTH + COL_WIDTH + ROW_WIDTH;
     localparam MT_VALID_BIT           = VAL_WIDTH + COL_WIDTH + ROW_WIDTH + 1;
-    localparam MT_CAS_PIPELINED       = "yes";
-    localparam MT_N_WAYS              = 8;
-    localparam MT_MERGE_FIFO_LEN      = 4;
+    localparam MT_CAS_PIPELINED       = "no";
+    localparam MT_N_WAYS              = 4;
+    localparam MT_MERGE_FIFO_LEN      = 8;
     localparam MT_I_CREDIT_WIDTH      = $clog2(MT_N_WAYS + 1);
     localparam MT_O_CREDIT_WIDTH      = $clog2(2 + 1);
     localparam MT_CREDIT_COUNTER_MAX  = MT_N_WAYS * MT_MERGE_FIFO_LEN;
@@ -133,9 +133,9 @@ module KrnlMainSim;
     localparam POSTP_FINAL_ELEM_WIDTH          = RPTR_WIDTH;
     localparam POSTP_VALID_DATA_CNT_WIDTH      = $clog2(MT_N_WAYS + 1);
     //
-    localparam POSTP_AL_FIFO_DEPTH             = 128;
+    localparam POSTP_AL_FIFO_DEPTH             = 64;
     localparam POSTP_AL_FIFO_CREDIT_WIDTH      = $clog2(MT_N_WAYS * POSTP_AL_FIFO_DEPTH + 1);
-    localparam POSTP_AL_N_LAYERS               = 2;
+    localparam POSTP_AL_N_LAYERS               = 1;
     //
     localparam POSTP_COO_FIFO_DEPTH            = MT_MERGE_FIFO_LEN * 1;
     localparam POSTP_COO_DATA_WIDTH            = MT_DATA_WIDTH;
@@ -143,13 +143,13 @@ module KrnlMainSim;
     //
     localparam POSTP_PIPE_LINE_STAGES          = 4;
     localparam POSTP_PIPE_LINE_STAGES2         = 4;
-    localparam POSTP_CAF_FIFO_DEPTH            = 32;
+    localparam POSTP_CAF_FIFO_DEPTH            = 64;
     localparam POSTP_CAF_CREDIT_WIDTH          = $clog2(MT_N_WAYS * POSTP_CAF_FIFO_DEPTH + 1);
     //
     localparam POSTP_VALUE_INDEX_FIFO_DEPTH    = 8;
     localparam POSTP_OMI_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_VALUE_INDEX_FIFO_DEPTH + 1);
     //
-    localparam POSTP_POINTER_FIFO_DEPTH        = 8;
+    localparam POSTP_POINTER_FIFO_DEPTH        = 32;
     localparam POSTP_OMP_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_POINTER_FIFO_DEPTH + 1);
     //
     localparam POSTP_DRLI_DEPTH                = 8;
@@ -328,8 +328,10 @@ module KrnlMainSim;
             ma_cv_mem[ma_i] = 0;
         end
 
-        fd_ma_rptr = $fopen("datagen/spmdata/randmat_ptr.csv", "r");
-        fd_ma_cv = $fopen("datagen/spmdata/randmat_idxval.csv", "r");
+        // fd_ma_rptr = $fopen("datagen/spmdata/randmat_ptr.csv", "r");
+        // fd_ma_cv = $fopen("datagen/spmdata/randmat_idxval.csv", "r");
+        fd_ma_rptr = $fopen("datagen/spmdata/af23560_ptr.csv", "r");
+        fd_ma_cv = $fopen("datagen/spmdata/af23560_idxval.csv", "r");
 
         if (!fd_ma_rptr || !fd_ma_cv) begin
             $display("file open error");
@@ -506,8 +508,10 @@ module KrnlMainSim;
                     mb_cv_mem[mb_i] = 0;
                 end
 
-                $sformat(filename_rptr, "datagen/spmdata/randmat%0d_ptr.csv", genvar_i);
-                $sformat(filename_cv, "datagen/spmdata/randmat%0d_idxval.csv", genvar_i);
+                // $sformat(filename_rptr, "datagen/spmdata/randmat%0d_ptr.csv", genvar_i);
+                // $sformat(filename_cv, "datagen/spmdata/randmat%0d_idxval.csv", genvar_i);
+                $sformat(filename_rptr, "datagen/spmdata/af23560%0d_ptr.csv", genvar_i);
+                $sformat(filename_cv, "datagen/spmdata/af23560%0d_idxval.csv", genvar_i);
 
                 fd_mb_rptr = $fopen(filename_rptr, "r");
                 fd_mb_cv = $fopen(filename_cv, "r");
