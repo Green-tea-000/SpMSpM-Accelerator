@@ -31,7 +31,7 @@ module Adder_Layers #(parameter VALUE_WIDTH = 32,
                       output wire [MERGE_WAYS - 1 : 0]               als_output_empty,
                       output wire [MERGE_WAYS - 1 : 0]               als_output_full,
                       output wire [MERGE_WAYS - 1 : 0]               als_output_rvalid,
-                      input  wire [VALID_DATA_CNT_WIDTH-1 : 0]       als_output_credit_out,
+                      output wire [VALID_DATA_CNT_WIDTH-1 : 0]       als_output_credit_out,
                       output wire [AL_FIFO_CREDIT_WIDTH-1 : 0]       als_output_credit_counter);
 
     genvar gen_i;
