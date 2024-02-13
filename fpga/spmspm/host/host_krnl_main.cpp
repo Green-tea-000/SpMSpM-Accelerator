@@ -266,9 +266,6 @@ int main(int argc, char *argv[]) {
         }
     }
 
-    free(obuf_rptr);
-    free(obuf_cv);
-
     rptr_file.close();
     cv_file.close();
 
