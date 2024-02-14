@@ -121,22 +121,24 @@ VIVADO_BIN := /tools/Xilinx/Vivado/2022.2/bin/vivado
 IP_DIR := vivado_ip
 KRNL_DIR := vivado_krnl
 
-# alveo u55c
-PART := xcu55c-fsvh2892-2L-e
-PLATFORM := xilinx_u55c_gen3x16_xdma_3_202210_1
+# # alveo u55c
+# PART := xcu55c-fsvh2892-2L-e
+# PLATFORM := xilinx_u55c_gen3x16_xdma_3_202210_1
 
-# alveo u50 (ACRi room)
+# # alveo u50 (ACRi room)
 # PART := xcu50-fsvh2104-2-e
 # PLATFORM := xilinx_u50_gen3x16_xdma_201920_3
 
-# zcu104 board (containing the same SoC FPGA as in zcu106 board)
+# # zcu104 board (containing the same SoC FPGA as in zcu106 board)
 # PART := xczu7ev-ffvc1156-2-e
 # PLATFORM := /tools/Xilinx/Vitis/2022.2/base_platforms/xilinx_zcu104_base_202220_1/xilinx_zcu104_base_202220_1.xpfm
 
 # zcu106 board (custom platform created by refering to the URL below)
 # https://github.com/Xilinx/Vitis-Tutorials/tree/2022.2/Vitis_Platform_Creation/Design_Tutorials/02-Edge-AI-ZCU104
-# PART := xczu7ev-ffvc1156-2-e
-# PLATFORM := /home/thiem/petalinux/pfm_zcu106/zcu106_vitis_pfm_20222/export/zcu106_vitis_pfm_20222/zcu106_vitis_pfm_20222.xpfm
+# see petalinux/petalinux_zcu106.md
+# platform/zcu106_vitis_pfm_20222/ was copied from /home/thiem/petalinux/pfm_zcu106/zcu106_vitis_pfm_20222/export/
+PART := xczu7ev-ffvc1156-2-e
+PLATFORM := platform/zcu106_vitis_pfm_20222/zcu106_vitis_pfm_20222.xpfm
 
 # TARGET can be hw or hw_emu
 # ref: https://docs.xilinx.com/r/en-US/ug1393-vitis-application-acceleration/System-Hardware-Target
