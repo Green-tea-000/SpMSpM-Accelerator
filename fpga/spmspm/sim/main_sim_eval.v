@@ -147,7 +147,7 @@ module MainSimEval;
     //   - ref: https://artic-hq.slack.com/archives/C01SGD9B3B3/p1692846401196419
     localparam MA_FIFO_ADDR_WIDTH     = 6;
     // lightweight merge tree (LWMT): LWMT_N_WAYS must be a power of 2
-    localparam LWMT_N_WAYS            = 4;
+    localparam LWMT_N_WAYS            = 8;
     localparam LWMT_IFIFO_ADDR_WIDTH  = 3;
     localparam LWMT_OFIFO_ADDR_WIDTH  = 10;
     ////// high-performance merge tree (MT)
@@ -164,7 +164,7 @@ module MainSimEval;
     localparam MT_TAIL_BIT            = VAL_WIDTH + COL_WIDTH + ROW_WIDTH;
     localparam MT_VALID_BIT           = VAL_WIDTH + COL_WIDTH + ROW_WIDTH + 1;
     localparam MT_CAS_PIPELINED       = "no";
-    localparam MT_N_WAYS              = 8;
+    localparam MT_N_WAYS              = 4;
     localparam MT_MERGE_FIFO_LEN      = 8;
     localparam MT_I_CREDIT_WIDTH      = $clog2(MT_N_WAYS + 1);
     localparam MT_O_CREDIT_WIDTH      = $clog2(2 + 1);
