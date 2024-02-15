@@ -1,7 +1,8 @@
 module KrnlMainSim;
     // *************************************************************
 
-    localparam real CLK_CYCLE  = 3.333; // 300MHz
+    // localparam real CLK_CYCLE  = 3.333; // 300MHz
+    localparam real CLK_CYCLE  = 5.000; // 200MHz
     localparam real RST_PERIOD = CLK_CYCLE * 2;
 
     reg  ap_clk = 0;
