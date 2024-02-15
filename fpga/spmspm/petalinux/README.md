@@ -2,12 +2,16 @@
 - ref:
   - web: https://github.com/Xilinx/Vitis-Tutorials/blob/2022.2/Vitis_Platform_Creation/Design_Tutorials/02-Edge-AI-ZCU104/step1.md
   - pdf: [create-hw-pfm.pdf](create-hw-pfm.pdf)
-- [our platform](../platform/zcu106_vitis_pfm_20222/zcu106_vitis_pfm_20222.xpfm), which will be created based on the xsa file generated in this step, provides three clocks for user designs:
-  - clk_out1: 100MHz
-  - clk_out2: 200MHz
-    - set as default clock for user designs
-    - this is the reason why clock generator's "CONFIG.PRIM_IN_FREQ" is set to 200.000 in [gen_ip.tcl](../gen_ip.tcl)
-  - clk_out2: 400MHz
+- [our platform](../platform/zcu106_vitis_pfm_20222/zcu106_vitis_pfm_20222.xpfm), which will be created based on the xsa file generated in this step, provides three clocks and six DRAM ports for user designs:
+  - three clocks:
+    - clk_out1: 100MHz
+    - clk_out2: 200MHz
+      - set as default clock for user designs
+      - this is the reason why clock generator's "CONFIG.PRIM_IN_FREQ" is set to 200.000 in [gen_ip.tcl](../gen_ip.tcl)
+    - clk_out2: 400MHz
+  - six DRAM ports (used in [krnl_main.cfg](../krnl_main.cfg)):
+    + HPC0, HPC1
+    + HP0, HP1, HP2, HP3
 
 
 ## Build petalinux image (the file paths need to be modified appropriately)
@@ -87,7 +91,7 @@
 ## Write petalinux image file to sd card and boot
 
 
-## Use `scp` to send xclbin file, pl.dtbo, and shell.json to petalinux
+## Use `scp` to send xclbin file (krnl_main_hw.xclbin), pl.dtbo, and shell.json to petalinux
 
 
 ## [In petalinux] Create "spmspm-accel" firmware
@@ -95,7 +99,7 @@
 - `mkdir -p /lib/firmware/xilinx/spmspm-accel/`
 - copy "shell.json" to "/lib/firmware/xilinx/spmspm-accel/"
 - copy "pl.dtbo" to "/lib/firmware/xilinx/spmspm-accel/" and rename it to "spmspm-accel.dtbo"
-- copy xclbin file to "/lib/firmware/xilinx/spmspm-accel/" and rename it to "spmspm-accel.bit.bin"
+- copy xclbin file (krnl_main_hw.xclbin) to "/lib/firmware/xilinx/spmspm-accel/" and rename it to "spmspm-accel.bit.bin"
 
 
 ## [In petalinux] Run "spmspm-accel" firmware
@@ -107,3 +111,16 @@
 - `dfx-mgr-client -listPackage`
 - `dfx-mgr-client -load spmspm-accel`
 - `dfx-mgr-client -listPackage`
+
+
+# Use `scp` to send host program (zynq_host_krnl_main) and input data (matrix A and matrix B) to petalinux
+
+## [In petalinux] Run host program
+- assume the run directory is "/xxx/yyy/"
+- copy xclbin file (krnl_main_hw.xclbin) and host program (zynq_host_krnl_main) to "/xxx/yyy/"
+- copy input data (matrix A and matrix B) to "/xxx/yyy/datagen/spmdata/"
+- `cd /xxx/yyy/`
+- `./zynq_host_krnl_main`
+- output data (matrix C):
+  - fpga_product_ptr.csv: row pointers
+  - fpga_product_idxval.csv: column-value tuples
