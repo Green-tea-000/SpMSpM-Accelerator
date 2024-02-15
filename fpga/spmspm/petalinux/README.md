@@ -113,7 +113,7 @@
 - `dfx-mgr-client -listPackage`
 
 
-# Use `scp` to send host program (zynq_host_krnl_main) and input data (matrix A and matrix B) to petalinux
+## Use `scp` to send host program (zynq_host_krnl_main) and input data (matrix A and matrix B) to petalinux
 
 ## [In petalinux] Run host program
 - assume the run directory is "/xxx/yyy/"
