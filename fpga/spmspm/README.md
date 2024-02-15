@@ -1,0 +1,189 @@
+## Generate input data (matrix A and matrix B) and reference output data (partial matrices and matrix C)
+- important parameters (in [datagen/spmgen.cc](datagen/spmgen.cc)):
+  - n_rows, n_cols: matrix size
+  - density: nnz / (n_rows * n_cols)
+  - n_memory_channels: number of DRAM channels used for storing matrix B
+- `cd datagen/`
+- `make spmgen`
+- `./spmgen`
+- generated data are stored in "datagen/spmdata/"
+  - matrix A:
+    - randmat_ptr.csv: row pointers
+    - randmat_idxval.csv: column-value tuples
+    - randmat_coo.csv: COO-format data (for debug)
+  - matrix B:
+    - randmat{i}_ptr.csv: row pointers stored in DRAM channel {i}
+    - randmat{i}_idxval.csv: column-value tuples stored in DRAM channel {i}
+    - randmat{i}_coo.csv: COO-format data (for debug)
+  - partial matrices:
+    - partial{i}_coo.csv: partial matrix computed by PMCU{i}
+  - matrix C:
+    - product_ptr.csv: row pointers
+    - product_idxval.csv: column-value tuples
+- real-world data (say af23560 in SuiteSparse) can be supported by preparing the following files:
+  - matrix A:
+    - af23560_ptr.csv: row pointers
+    - af23560_idxval.csv: column-value tuples
+    - af23560_coo.csv: COO-format data (optional; for debug)
+  - matrix B:
+    - af23560{i}_ptr.csv: row pointers stored in DRAM channel {i}
+    - af23560{i}_idxval.csv: column-value tuples stored in DRAM channel {i}
+    - af23560{i}_coo.csv: COO-format data (optional; for debug)
+- usage:
+  - simulation using synopsys vcs
+    - mode 1: not including kernel code
+      - in [sim/main_sim_eval.v](sim/main_sim_eval.v):
+        - path to row pointers of matrix A is passed to `fd_ma_rptr = $fopen()`
+        - path to column-value tuples of matrix A is passed to `fd_ma_cv = $fopen()`
+        - path to row pointers of matrix B is passed to `$sformat(filename_rptr, xxx)`
+        - path to column-value tuples of matrix B is passed to `$sformat(filename_cv, xxx)`
+        - parameters that might need to be modified:
+          - SPMDATA_MEM_ADDR_WIDTH
+          - NNZ_MAX
+          - ROW_NNZ_MAX
+          - ROW_NUM_MAX
+          - MA_FIFO_ADDR_WIDTH
+          - LWMT_OFIFO_ADDR_WIDTH
+    - mode 2: including kernel code
+      - in [sim/krnl_main_sim.v](sim/krnl_main_sim.v):
+        - path to row pointers of matrix A is passed to `fd_ma_rptr = $fopen()`
+        - path to column-value tuples of matrix A is passed to `fd_ma_cv = $fopen()`
+        - path to row pointers of matrix B is passed to `$sformat(filename_rptr, xxx)`
+        - path to column-value tuples of matrix B is passed to `$sformat(filename_cv, xxx)`
+        - parameters that might need to be modified:
+          - SPMDATA_MEM_ADDR_WIDTH
+          - NNZ_MAX
+          - ROW_NNZ_MAX
+          - ROW_NUM_MAX
+          - MA_FIFO_ADDR_WIDTH
+          - LWMT_OFIFO_ADDR_WIDTH
+  - FPGA implementation
+    - in [host/host_krnl_main.cpp](host/host_krnl_main.cpp):
+      - path to row pointers of matrix A is assigned to `filepath_ma_rptr`
+      - path to column-value tuples of matrix A is assigned to `filepath_ma_cv`
+      - path to matrix B data is assigned to `filepath_mb`
+    - in [krnl_main.sv](krnl_main.sv):
+      - parameters that might need to be modified:
+        - NNZ_MAX
+        - ROW_NNZ_MAX
+        - ROW_NUM_MAX
+        - MA_FIFO_ADDR_WIDTH
+        - LWMT_OFIFO_ADDR_WIDTH
+
+
+## Architecture/device configuration
+- example 1: changing architecture from DMSA(4,8) to DMSA(8,4)
+  - simulation using synopsys vcs
+    - mode 1: not including kernel code
+      - in [sim/main_sim_eval.v](sim/main_sim_eval.v):
+        - change LWMT_N_WAYS from 8 to 4
+        - change MT_N_WAYS from 4 to 8
+        - parameters that might need to be modified:
+          - MA_FIFO_ADDR_WIDTH
+          - LWMT_OFIFO_ADDR_WIDTH
+    - mode 2: including kernel code
+      - in [sim/krnl_main_sim.v](sim/krnl_main_sim.v):
+        - change LWMT_N_WAYS from 8 to 4
+        - change MT_N_WAYS from 4 to 8
+        - parameters that might need to be modified:
+          - MA_FIFO_ADDR_WIDTH
+          - LWMT_OFIFO_ADDR_WIDTH
+      - in [gen_ip.tcl](gen_ip.tcl):
+        - change CONFIG.TDATA_NUM_BYTES of axis_cdc_sync_mc_rptr from {16} to {32}
+        - change CONFIG.TDATA_NUM_BYTES of axis_cdc_sync_mc_cv from {32} to {64}
+  - FPGA implementation
+    - in [krnl_main.sv](krnl_main.sv):
+      - change LWMT_N_WAYS from 8 to 4
+      - change MT_N_WAYS from 4 to 8
+      - parameters that might need to be modified:
+        - MA_FIFO_ADDR_WIDTH
+        - LWMT_OFIFO_ADDR_WIDTH
+    - in [gen_ip.tcl](gen_ip.tcl):
+      - change CONFIG.TDATA_NUM_BYTES of axis_cdc_sync_mc_rptr from {16} to {32}
+      - change CONFIG.TDATA_NUM_BYTES of axis_cdc_sync_mc_cv from {32} to {64}
+    - in [io_interface/matrix_c_rptr.cpp](io_interface/matrix_c_rptr.cpp):
+      - change MT_N_WAYS from 4 to 8
+    - in [io_interface/matrix_c_cv.cpp](io_interface/matrix_c_cv.cpp):
+      - change MT_N_WAYS from 4 to 8
+    - in [host/util.h](host/util.h):
+      - change MT_N_WAYS from 4 to 8
+- example 2: changing target device from zcu106 to alveo u55c
+  - simulation using synopsys vcs
+    - mode 1: not including kernel code
+      - nothing required
+    - mode 2: including kernel code
+      - in [sim/krnl_main_sim.v](sim/krnl_main_sim.v):
+        - change CLK_CYCLE from 5.000 to 3.333
+      - in [gen_ip.tcl](gen_ip.tcl):
+        - change CONFIG.PRIM_IN_FREQ of clk_wiz_0 from {200.000} to {300.000}
+  - FPGA implementation
+    - in [Makefile](Makefile):
+      - change PART from `xczu7ev-ffvc1156-2-e` to `xcu55c-fsvh2892-2L-e`
+      - change PLATFORM from `platform/zcu106_vitis_pfm_20222/zcu106_vitis_pfm_20222.xpfm` to `xilinx_u55c_gen3x16_xdma_3_202210_1`
+    - in [gen_ip.tcl](gen_ip.tcl):
+      - change CONFIG.PRIM_IN_FREQ of clk_wiz_0 from {200.000} to {300.000}
+    - in [krnl_main.cfg](krnl_main.cfg):
+      - change sp=... from HPC/HPxxx to HBM[yyy]
+
+
+## ZCU106: see [petalinux/README.md](petalinux/README.md)
+
+
+## Simulation using Synopsys VCS
+- environment setup:
+  - see [envsetup/envsetup.pptx](envsetup/envsetup.pptx)
+  - adapt VIVADO_HOME in [Makefile](Makefile) to current environment
+- compile:
+  - run `make gen_ip` if IPs have not been generated
+  - mode 1: not including kernel code
+    - `make sim`
+  - mode 2: including kernel code
+    - `make sim_krnl`
+- run:
+   - `make run`
+   - output data (matrix C):
+     - hw_product_ptr.csv: row pointers
+     - hw_product_idxval.csv: column-value tuples
+- evaluate number of elapsed cycles: use simulation mode 1 (not including kernel code)
+  - an analysis is provided at the beginning of [sim/main_sim_eval.sv](sim/main_sim_eval.sv)
+  - related parameters:
+    - CLK_CYCLE
+    - HBM_CLK_CYCLE
+    - ACCEL_FREQ
+    - HBM_BW_SEQ
+    - HBM_BW_RAND
+    - HBM_ACCESS_CYCLES_MA
+    - HBM_ACCESS_CYCLES_MB
+    - HBM_ACCESS_CYCLES_MC_RPTR
+    - HBM_ACCESS_CYCLES_MC_CV
+
+
+## FPGA implementation
+- environment setup:
+  - all devices: see [envsetup/envsetup.pptx](envsetup/envsetup.pptx)
+  - zcu106 (and other alveo devices): see [envsetup/envsetup.pptx](envsetup/envsetup.pptx) and [petalinux/README.md](petalinux/README.md)
+- compile:
+  - FPGA:
+    - `make xclbin`
+    - generated xclbin file: krnl_main_hw.xclbin
+  - host:
+    - alveo u55c (and other alveo devices):
+      - host program runs on the PC (x86 CPU) which the device is attached to
+      - `make build_sw`
+      - generated host program: host_krnl_main
+    - zcu106 (and other zynq devices):
+      - host program runs on the ARM CPU of the zynq SoC
+      - cross compiler (SDK) is required; see "for building petalinux applications:" in section "Build petalinux image ..." in [petalinux/README.md](petalinux/README.md)
+      - `make zynq_build_sw`
+      - generated host program: zynq_host_krnl_main
+- run:
+  - alveo u55c (and other alveo devices):
+    - assume the run directory is "/xxx/yyy/"
+    - copy xclbin file (krnl_main_hw.xclbin) and host program (host_krnl_main) to "/xxx/yyy/"
+    - copy input data (matrix A and matrix B) to "/xxx/yyy/datagen/spmdata/"
+    - `cd /xxx/yyy/`
+    - `./host_krnl_main`
+  - zcu106 (and other zynq devices): see [petalinux/README.md](petalinux/README.md)
+  - output data (matrix C):
+    - fpga_product_ptr.csv: row pointers
+    - fpga_product_idxval.csv: column-value tuples
