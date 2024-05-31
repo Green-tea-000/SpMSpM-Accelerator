@@ -75,7 +75,6 @@ VIVADO_IP_AXIL_CDC_SYNC = ./$(VIVADO_IP_DIR)/axil_cdc_sync/sim/axil_cdc_sync.v
 VIVADO_IP_MULFP32_1 = ./$(VIVADO_IP_DIR)/mulfp32_1/sim/mulfp32_1.v
 VIVADO_IP_ACCFP32_1 = ./$(VIVADO_IP_DIR)/accfp32_1/sim/accfp32_1.v
 VIVADO_IP_ADDFP32_0 = ./$(VIVADO_IP_DIR)/addfp32_0/sim/addfp32_0.v
-VIVADO_IP_ADDFP32_1 = ./$(VIVADO_IP_DIR)/addfp32_1/sim/addfp32_1.v
 
 VERILOG_SRCS_SIM = postp/adder_cell.v postp/adder_network_float.v postp/barrel_shift.v postp/DeRunLength.v postp/input_manager_post_merge.v postp/output_manager_idval.v postp/output_manager_ptrarr.v postp/post_process_top_als.v postp/splitter_idval_ptrarr_fifo.v postp/sync_fifo_postp.v postp/sync_fifo_sim.v postp/write_counter.v postp/zero_counter.v postp/zero_eliminator.v sim/main_sim.v sim/main_sim_eval.v accumulator.v async_fifo.v cache.v cas.v data_serializer.v index_val_distributor.v lw_merge_node.v lw_merge_tree.v main.v matrix_a_loader.v matrix_b_loader.v memory.v merge_fifo_set.v merge_network.v merge_node.v merge_tree.v multiplier.v mux_2to1.v pmcu.v pmcu_merge.v pmcu_mul.v pointer_index_converter.v round_robin_arbiter.v sync_fifo.v
 
@@ -90,7 +89,6 @@ sim:
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_MULFP32_1)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_ACCFP32_1)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_ADDFP32_0)
-	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_ADDFP32_1)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VERILOG_SRCS_SIM)
 	$(ELABORATION) -o $(SIM_TARGET) -top $(TOP_MODULE_SIM) -top $(TOP_GLBL)
 
@@ -108,7 +106,6 @@ sim_krnl:
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_MULFP32_1)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_ACCFP32_1)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_ADDFP32_0)
-	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog $(VIVADO_IP_ADDFP32_1)
 	$(VERILOG_ANALYSIS) $(TIMESCALE) -sverilog +define+RUN_SIM_KRNL+ $(VERILOG_SRCS_SIM_KRNL)
 	$(ELABORATION) -o $(SIM_TARGET) -top $(TOP_MODULE_SIM_KRNL) -top $(TOP_GLBL)
 

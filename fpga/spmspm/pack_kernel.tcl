@@ -66,7 +66,6 @@ add_files -norecurse ../${IP_DIR}/axil_cdc_sync/axil_cdc_sync.xci
 add_files -norecurse ../${IP_DIR}/mulfp32_1/mulfp32_1.xci
 add_files -norecurse ../${IP_DIR}/accfp32_1/accfp32_1.xci
 add_files -norecurse ../${IP_DIR}/addfp32_0/addfp32_0.xci
-add_files -norecurse ../${IP_DIR}/addfp32_1/addfp32_1.xci
 
 # constraints
 add_files -norecurse ../krnl_main.xdc
