@@ -196,7 +196,7 @@ module Write_Counter #(parameter VALUE_WIDTH = 64,
         end
 
         else begin
-            wc_terminator <= wc_terminator | wc_input_istail[0];
+            wc_terminator <= wc_terminator | wc_input_istail[MERGE_WAYS-1];
         end
     end
 

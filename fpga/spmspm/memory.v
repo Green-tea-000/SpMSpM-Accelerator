@@ -19,7 +19,7 @@ module MemoryBRAM #(
 
     (* ram_style = "block" *)
     reg  [DATA_WIDTH-1 : 0] mem[MEM_DEPTH-1 : 0];
-    reg  [DATA_WIDTH-1 : 0] data;
+    reg  [DATA_WIDTH-1 : 0] data = 0;
 
     integer i;
 
@@ -33,12 +33,8 @@ module MemoryBRAM #(
 
     // read
     always @(posedge clk) begin
-        if (i_rst) begin
-            data <= 0;
-        end else begin
-            if (i_ren) begin
-                data <= mem[i_raddr];
-            end
+        if (i_ren) begin
+            data <= mem[i_raddr];
         end
     end
 
@@ -72,7 +68,7 @@ module MemoryURAM #(
 
     (* ram_style = "ultra" *)
     reg  [DATA_WIDTH-1 : 0] mem[MEM_DEPTH-1 : 0];
-    reg  [DATA_WIDTH-1 : 0] data;
+    reg  [DATA_WIDTH-1 : 0] data = 0;
 
     integer i;
 
@@ -86,12 +82,8 @@ module MemoryURAM #(
 
     // read
     always @(posedge clk) begin
-        if (i_rst) begin
-            data <= 0;
-        end else begin
-            if (i_ren) begin
-                data <= mem[i_raddr];
-            end
+        if (i_ren) begin
+            data <= mem[i_raddr];
         end
     end
 
@@ -129,7 +121,7 @@ module MemoryCustom #(
         if (MEM_TYPE == "BRAM") begin
             (* ram_style = "block" *)
             reg  [DATA_WIDTH-1 : 0] mem[MEM_DEPTH-1 : 0];
-            reg  [DATA_WIDTH-1 : 0] data;
+            reg  [DATA_WIDTH-1 : 0] data = 0;
 
             integer i;
 
@@ -143,12 +135,8 @@ module MemoryCustom #(
 
             // read
             always @(posedge clk) begin
-                if (i_rst) begin
-                    data <= 0;
-                end else begin
-                    if (i_ren) begin
-                        data <= mem[i_raddr];
-                    end
+                if (i_ren) begin
+                    data <= mem[i_raddr];
                 end
             end
 
@@ -161,7 +149,7 @@ module MemoryCustom #(
         end else begin // MEM_TYPE == "URAM"
             (* ram_style = "ultra" *)
             reg  [DATA_WIDTH-1 : 0] mem[MEM_DEPTH-1 : 0];
-            reg  [DATA_WIDTH-1 : 0] data;
+            reg  [DATA_WIDTH-1 : 0] data = 0;
 
             integer i;
 
@@ -175,12 +163,8 @@ module MemoryCustom #(
 
             // read
             always @(posedge clk) begin
-                if (i_rst) begin
-                    data <= 0;
-                end else begin
-                    if (i_ren) begin
-                        data <= mem[i_raddr];
-                    end
+                if (i_ren) begin
+                    data <= mem[i_raddr];
                 end
             end
 
@@ -216,7 +200,7 @@ module MemoryLUTRAM #(
 
     (* ram_style = "distributed" *)
     reg  [DATA_WIDTH-1 : 0] mem[MEM_DEPTH-1 : 0];
-    reg  [DATA_WIDTH-1 : 0] data;
+    reg  [DATA_WIDTH-1 : 0] data = 0;
 
     integer i;
 
@@ -230,12 +214,8 @@ module MemoryLUTRAM #(
 
     // read
     always @(posedge clk) begin
-        if (i_rst) begin
-            data <= 0;
-        end else begin
-            if (i_ren) begin
-                data <= mem[i_raddr];
-            end
+        if (i_ren) begin
+            data <= mem[i_raddr];
         end
     end
 
@@ -269,7 +249,7 @@ module MemoryAuto #(
 
     (* ram_style = "auto" *)
     reg  [DATA_WIDTH-1 : 0] mem[MEM_DEPTH-1 : 0];
-    reg  [DATA_WIDTH-1 : 0] data;
+    reg  [DATA_WIDTH-1 : 0] data = 0;
 
     integer i;
 
@@ -283,12 +263,8 @@ module MemoryAuto #(
 
     // read
     always @(posedge clk) begin
-        if (i_rst) begin
-            data <= 0;
-        end else begin
-            if (i_ren) begin
-                data <= mem[i_raddr];
-            end
+        if (i_ren) begin
+            data <= mem[i_raddr];
         end
     end
 

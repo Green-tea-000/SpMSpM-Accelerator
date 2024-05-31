@@ -12,12 +12,9 @@ module OutputManagerPtrarr #(
      input  wire                              omp_input_ren,
      input  wire                              omp_input_wen,
      
-     input  wire [VALID_DATA_CNT_WIDTH-1 : 0] omp_input_credit_in,  // from input manager
-     input  wire [VALID_DATA_CNT_WIDTH-1 : 0] omp_input_valid_num, // from zero elimi 
-     input  wire                              omp_input_iszero,    // isvalid, but all nwrr = 0 
-
-     input  wire [VALID_DATA_CNT_WIDTH-1 : 0] omp_input_cacredit_in, // credit in from zero elimi
-     input  wire                              omp_input_cacredit_valid,  
+     input  wire [VALID_DATA_CNT_WIDTH-1 : 0] omp_input_credit_in,  // from sipf
+     input  wire [VALID_DATA_CNT_WIDTH-1 : 0] omp_input_valid_num, // from zero elimi
+     input  wire                              omp_input_iszero,    // isvalid, but all nwrr = 0
 
      input  wire [MERGE_WAYS*ROW_WIDTH-1 : 0] omp_input_nwrr,
      input  wire [MERGE_WAYS*ROW_WIDTH-1 : 0] omp_input_cnt,
@@ -44,7 +41,6 @@ module OutputManagerPtrarr #(
     reg  [OMP_FIFO_CREDIT_WIDTH-1 : 0]        omp_credit_out_zero_elimi_reg;
     reg  [OMP_FIFO_CREDIT_WIDTH-1 : 0]        omp_credit_out_omptr_reg;
     reg  [OMP_FIFO_CREDIT_WIDTH-1 : 0]        omp_credit_out_wc_reg;
-    reg  [OMP_FIFO_CREDIT_WIDTH-1 : 0]        omp_credit_out_ca_reg;
     reg  [OMP_FIFO_CREDIT_WIDTH-1 : 0]        omp_credit_out_reg0;
     reg  [OMP_FIFO_CREDIT_WIDTH-1 : 0]        omp_credit_out_reg1;
     reg  [OMP_FIFO_CREDIT_WIDTH-1 : 0]        omp_credit_out_reg2;
@@ -71,15 +67,6 @@ module OutputManagerPtrarr #(
     reg                                omp_exist_tail_reg;
 
     // credit counter
-    /*
-    assign omp_output_credit_counter = omp_exist_tail_reg ? (MERGE_WAYS * POINTER_FIFO_DEPTH) :
-                                      (omp_credit_counter_reg 
-                                     - omp_input_credit_in // input manager
-                                     + omp_credit_out_zero_elimi_reg // number of eliminated elements in zero elimi 
-                                     + omp_credit_out_omptr_reg // output elem   
-                                     + omp_credit_out_wc_reg // write counter input (all row ids are same)
-                                     + omp_credit_out_ca_reg); // when coo adder output is valid, but all 0
-    */
 
     assign omp_output_credit_counter = omp_exist_tail_reg ? (MERGE_WAYS * POINTER_FIFO_DEPTH) :
                                       (omp_credit_counter_reg 
@@ -101,19 +88,24 @@ module OutputManagerPtrarr #(
             omp_credit_out_zero_elimi_reg <= {(OMP_FIFO_CREDIT_WIDTH){1'b0}};
             omp_credit_out_omptr_reg      <= {(OMP_FIFO_CREDIT_WIDTH){1'b0}};
             omp_credit_out_wc_reg         <= {(OMP_FIFO_CREDIT_WIDTH){1'b0}};
-            omp_credit_out_ca_reg         <= {(OMP_FIFO_CREDIT_WIDTH){1'b0}};
             omp_credit_out_reg0           <= {(OMP_FIFO_CREDIT_WIDTH){1'b0}};
             omp_credit_out_reg1           <= {(OMP_FIFO_CREDIT_WIDTH){1'b0}};
             omp_credit_out_reg2           <= {(OMP_FIFO_CREDIT_WIDTH){1'b0}};
         end
 
         else begin
-            omp_credit_out_zero_elimi_reg <= (omp_input_nwrr[ROW_WIDTH-1: 0] != 0 ? (MERGE_WAYS - omp_input_valid_num) : 0);
-            omp_credit_out_omptr_reg      <= (omp_output_isvalid   ? 1'b1 : 1'b0);
-            omp_credit_out_wc_reg         <= (omp_input_iszero     ? MERGE_WAYS : 0);
-            omp_credit_out_ca_reg         <= (omp_input_cacredit_valid && (omp_input_cacredit_in == {(VALID_DATA_CNT_WIDTH+1){1'b0}})) ? MERGE_WAYS : 0;
+            // a bundle which has at least one valid element
+            omp_credit_out_zero_elimi_reg <= (omp_input_nwrr[ROW_WIDTH-1: 0] != 0)?
+                                             (MERGE_WAYS - omp_input_valid_num) : 0;
+
+            // fifo output
+            omp_credit_out_omptr_reg      <= (omp_output_isvalid)? 1'b1 : 1'b0;
+
+            // a bundle whose all nwrr are 0
+            omp_credit_out_wc_reg         <= (omp_input_iszero)? MERGE_WAYS : 0;
+
             omp_credit_out_reg0           <= omp_credit_out_zero_elimi_reg + omp_credit_out_omptr_reg;
-            omp_credit_out_reg1           <= omp_credit_out_wc_reg + omp_credit_out_ca_reg;
+            omp_credit_out_reg1           <= omp_credit_out_wc_reg;
             omp_credit_out_reg2           <= omp_credit_out_reg0 + omp_credit_out_reg1;
         end
     end
@@ -265,11 +257,5 @@ module OutputManagerPtrarr #(
             omp_exist_tail_reg <= omp_exist_tail_reg | omp_input_istail[0];
         end
     end
-/*
-    always@(posedge clk) begin
-        if(omp_output_isvalid & ~omp_input_istail) begin
-            $display("%d %d %d %d", omp_output_nwrr, omp_output_cnt, omp_output_istail, omp_output_isvalid);
-        end
-    end
-*/
+
 endmodule

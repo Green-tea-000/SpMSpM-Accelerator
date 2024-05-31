@@ -43,10 +43,17 @@ module SyncFIFOLUTRAM #(
      output wire                    o_full);
 
     reg  [DATA_WIDTH-1 : 0] sfifo[(2**ADDR_WIDTH)-1 : 0];
-    reg  [ADDR_WIDTH : 0]   waddr;
-    reg  [ADDR_WIDTH : 0]   raddr;
+    reg  [ADDR_WIDTH : 0]   waddr = 0;
+    reg  [ADDR_WIDTH : 0]   raddr = 0;
 
     wire [DATA_WIDTH-1 : 0] data;
+
+    integer i;
+    initial begin
+        for (i = 0; i < (2**ADDR_WIDTH); i = i + 1) begin
+            sfifo[i] = 0;
+        end
+    end
 
     // output signals
     assign o_data  = data;
@@ -57,18 +64,14 @@ module SyncFIFOLUTRAM #(
     // read
     assign data = sfifo[raddr[ADDR_WIDTH-1 : 0]];
     always @(posedge clk) begin
-        if (i_rst) begin
-            raddr <= 0;
-        end else if (i_ren) begin
+        if (i_ren) begin
             raddr <= raddr + 1;
         end
     end
 
     // write
     always @(posedge clk) begin
-        if (i_rst) begin
-            waddr <= 0;
-        end else if (i_wen) begin
+        if (i_wen) begin
             sfifo[waddr[ADDR_WIDTH-1 : 0]] <= i_data;
             waddr <= waddr + 1;
         end
@@ -96,7 +99,7 @@ module SyncFIFOSRL #(
     wire                    decrement_counter;
     wire [ADDR_WIDTH-1 : 0] raddr;
 
-    reg  [ADDR_WIDTH : 0]   counter;
+    reg  [ADDR_WIDTH : 0]   counter = 0;
 
     assign o_empty = (counter == 0);
     assign o_full = counter[ADDR_WIDTH];
@@ -105,14 +108,10 @@ module SyncFIFOSRL #(
     assign decrement_counter = i_ren;
 
     always @(posedge clk) begin
-        if (i_rst) begin
-            counter <= 0;
-        end else begin
-            if (increment_counter && !decrement_counter) begin
-                counter <= counter + 1;
-            end else if (!increment_counter && decrement_counter) begin
-                counter <= counter - 1;
-            end
+        if (increment_counter && !decrement_counter) begin
+            counter <= counter + 1;
+        end else if (!increment_counter && decrement_counter) begin
+            counter <= counter - 1;
         end
     end
 
@@ -185,10 +184,17 @@ module SyncFIFOBRAM #(
 
     (* ram_style = "block" *)
     reg  [DATA_WIDTH-1 : 0] sfifo[(2**ADDR_WIDTH)-1 : 0];
-    reg  [ADDR_WIDTH : 0]   waddr;
-    reg  [ADDR_WIDTH : 0]   raddr;
+    reg  [ADDR_WIDTH : 0]   waddr = 0;
+    reg  [ADDR_WIDTH : 0]   raddr = 0;
 
-    reg  [DATA_WIDTH-1 : 0] data_reg;
+    reg  [DATA_WIDTH-1 : 0] data_reg = 0;
+
+    integer i;
+    initial begin
+        for (i = 0; i < (2**ADDR_WIDTH); i = i + 1) begin
+            sfifo[i] = 0;
+        end
+    end
 
     // output signals
     assign o_data  = data_reg;
@@ -198,25 +204,17 @@ module SyncFIFOBRAM #(
 
     // read
     always @(posedge clk) begin
-        if (i_rst) begin
-            data_reg <= 0;
-        end else begin
-            data_reg <= sfifo[raddr[ADDR_WIDTH-1 : 0]];
-        end
+        data_reg <= sfifo[raddr[ADDR_WIDTH-1 : 0]];
     end
     always @(posedge clk) begin
-        if (i_rst) begin
-            raddr <= 0;
-        end else if (i_ren) begin
+        if (i_ren) begin
             raddr <= raddr + 1;
         end
     end
 
     // write
     always @(posedge clk) begin
-        if (i_rst) begin
-            waddr <= 0;
-        end else if (i_wen) begin
+        if (i_wen) begin
             sfifo[waddr[ADDR_WIDTH-1 : 0]] <= i_data;
             waddr <= waddr + 1;
         end
@@ -242,10 +240,17 @@ module SyncFIFOURAM #(
 
     (* ram_style = "ultra" *)
     reg  [DATA_WIDTH-1 : 0] sfifo[(2**ADDR_WIDTH)-1 : 0];
-    reg  [ADDR_WIDTH : 0]   waddr;
-    reg  [ADDR_WIDTH : 0]   raddr;
+    reg  [ADDR_WIDTH : 0]   waddr = 0;
+    reg  [ADDR_WIDTH : 0]   raddr = 0;
 
-    reg  [DATA_WIDTH-1 : 0] data_reg;
+    reg  [DATA_WIDTH-1 : 0] data_reg = 0;
+
+    integer i;
+    initial begin
+        for (i = 0; i < (2**ADDR_WIDTH); i = i + 1) begin
+            sfifo[i] = 0;
+        end
+    end
 
     // output signals
     assign o_data  = data_reg;
@@ -255,25 +260,17 @@ module SyncFIFOURAM #(
 
     // read
     always @(posedge clk) begin
-        if (i_rst) begin
-            data_reg <= 0;
-        end else begin
-            data_reg <= sfifo[raddr[ADDR_WIDTH-1 : 0]];
-        end
+        data_reg <= sfifo[raddr[ADDR_WIDTH-1 : 0]];
     end
     always @(posedge clk) begin
-        if (i_rst) begin
-            raddr <= 0;
-        end else if (i_ren) begin
+        if (i_ren) begin
             raddr <= raddr + 1;
         end
     end
 
     // write
     always @(posedge clk) begin
-        if (i_rst) begin
-            waddr <= 0;
-        end else if (i_wen) begin
+        if (i_wen) begin
             sfifo[waddr[ADDR_WIDTH-1 : 0]] <= i_data;
             waddr <= waddr + 1;
         end

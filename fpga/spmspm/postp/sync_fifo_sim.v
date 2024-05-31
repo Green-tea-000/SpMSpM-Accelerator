@@ -19,18 +19,26 @@ module SyncFIFOBRAM_2 #(
     localparam INIT_WRITE_ADDRESS = (INIT_FILE == "")? 0 : DEPTH;
 
     // (* ram_style = "block" *)
+    // (* ram_style = "ultra" *)
     (* ram_style = "auto" *)
     reg  [DATA_WIDTH-1 : 0] sfifo[(2**ADDR_WIDTH)-1 : 0];
     reg  [ADDR_WIDTH : 0]   waddr = INIT_WRITE_ADDRESS;
     reg  [ADDR_WIDTH : 0]   raddr = 0;
 
-    reg  [DATA_WIDTH-1 : 0] data_reg;
-    reg                     read_valid;
+    reg  [DATA_WIDTH-1 : 0] data_reg = 0;
+    reg                     read_valid = 0;
 
     generate
         if (INIT_FILE != "") begin
             initial begin
                 $readmemh(INIT_FILE, sfifo, 0, DEPTH-1);
+            end
+        end else begin
+            integer i;
+            initial begin
+                for (i = 0; i < (2**ADDR_WIDTH); i = i + 1) begin
+                    sfifo[i] = 0;
+                end
             end
         end
     endgenerate
@@ -44,31 +52,19 @@ module SyncFIFOBRAM_2 #(
 
     // read
     always @(posedge clk) begin
-        if (i_rst) begin
+        if (i_ren && ~o_empty) begin
+            data_reg   <= sfifo[raddr[ADDR_WIDTH-1 : 0]];
+            raddr      <= raddr + 1;
+            read_valid <= 1;
+        end else begin
             data_reg   <= 0;
-            raddr      <= 0;
             read_valid <= 0;
-        end 
-        
-        else begin 
-            if (i_ren && ~o_empty) begin
-                data_reg   <= sfifo[raddr[ADDR_WIDTH-1 : 0]];
-                raddr      <= raddr + 1;
-                read_valid <= 1;
-            end
-
-            else begin
-                data_reg   <= {DATA_WIDTH{1'b0}};
-                read_valid <= 0;
-            end
         end
     end
 
     // write
     always @(posedge clk) begin
-        if (i_rst) begin
-            waddr <= INIT_WRITE_ADDRESS;
-        end else if (i_wen && ~o_full) begin
+        if (i_wen && ~o_full) begin
             sfifo[waddr[ADDR_WIDTH-1 : 0]] <= i_data;
             waddr <= waddr + 1;
         end

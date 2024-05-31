@@ -20,7 +20,7 @@ set_property -dict [list \
                         CONFIG.USE_PHASE_ALIGNMENT {false} \
                         CONFIG.PRIM_SOURCE {No_buffer} \
                         CONFIG.PRIM_IN_FREQ {200.000} \
-                        CONFIG.CLKOUT1_REQUESTED_OUT_FREQ {100.000} \
+                        CONFIG.CLKOUT1_REQUESTED_OUT_FREQ {185.000} \
                         CONFIG.USE_RESET {false} \
                         CONFIG.CLKOUT1_DRIVES {Buffer} \
                         CONFIG.RESET_PORT {resetn}] \
@@ -124,7 +124,7 @@ create_ip -name axis_clock_converter \
     -dir ./${IP_DIR}
 
 set_property -dict [list \
-                        CONFIG.TDATA_NUM_BYTES {16} \
+                        CONFIG.TDATA_NUM_BYTES {32} \
                         CONFIG.IS_ACLK_ASYNC {1} \
                         CONFIG.SYNCHRONIZATION_STAGES {3}] \
     [get_ips axis_cdc_sync_mc_rptr]
@@ -141,7 +141,7 @@ create_ip -name axis_clock_converter \
     -dir ./${IP_DIR}
 
 set_property -dict [list \
-                        CONFIG.TDATA_NUM_BYTES {32} \
+                        CONFIG.TDATA_NUM_BYTES {64} \
                         CONFIG.IS_ACLK_ASYNC {1} \
                         CONFIG.SYNCHRONIZATION_STAGES {3}] \
     [get_ips axis_cdc_sync_mc_cv]
@@ -173,7 +173,7 @@ set_property -dict [list \
 generate_target all [get_files ./${IP_DIR}/axil_cdc_sync/axil_cdc_sync.xci]
 
 
-##### FP Multiplier
+##### FP multiplier
 create_ip -name floating_point \
     -vendor xilinx.com \
     -library ip \
@@ -203,7 +203,7 @@ set_property -dict [list \
 generate_target all [get_files ./${IP_DIR}/mulfp32_1/mulfp32_1.xci]
 
 
-##### FP Accumulator
+##### FP accumulator
 create_ip -name floating_point \
     -vendor xilinx.com \
     -library ip \
@@ -216,10 +216,10 @@ set_property -dict [list \
                         CONFIG.Add_Sub_Value {Add} \
                         CONFIG.C_A_Exponent_Width {8} \
                         CONFIG.C_A_Fraction_Width {24} \
-                        CONFIG.C_Accum_Input_Msb {32} \
+                        CONFIG.C_Accum_Input_Msb {45} \
                         CONFIG.C_Accum_Lsb {-149} \
-                        CONFIG.C_Accum_Msb {64} \
-                        CONFIG.C_Latency {5} \
+                        CONFIG.C_Accum_Msb {53} \
+                        CONFIG.C_Latency {6} \
                         CONFIG.C_Mult_Usage {Full_Usage} \
                         CONFIG.C_Rate {1} \
                         CONFIG.C_Result_Exponent_Width {8} \
@@ -236,7 +236,7 @@ set_property -dict [list \
 generate_target all [get_files ./${IP_DIR}/accfp32_1/accfp32_1.xci]
 
 
-##### float 32  Adder for Adder Network (float adder 1)
+##### FP adder for adder network
 create_ip -name floating_point \
     -vendor xilinx.com \
     -library ip \
@@ -265,34 +265,3 @@ set_property -dict [list \
     [get_ips addfp32_0]
 
 generate_target all [get_files ./${IP_DIR}/addfp32_0/addfp32_0.xci]
-
-
-##### float 32  Adder for Coo Adder (float adder 2)
-create_ip -name floating_point \
-    -vendor xilinx.com \
-    -library ip \
-    -version 7.1 \
-    -module_name addfp32_1\
-    -dir ./${IP_DIR}
-
-set_property -dict [list \
-                        CONFIG.A_Precision_Type {Single} \
-                        CONFIG.Add_Sub_Value {Add} \
-                        CONFIG.C_A_Exponent_Width {8} \
-                        CONFIG.C_A_Fraction_Width {24} \
-                        CONFIG.C_Accum_Input_Msb {15} \
-                        CONFIG.C_Accum_Lsb {-24} \
-                        CONFIG.C_Accum_Msb {32} \
-                        CONFIG.C_Has_OVERFLOW {false} \
-                        CONFIG.C_Latency {4} \
-                        CONFIG.C_Mult_Usage {Full_Usage} \
-                        CONFIG.C_Rate {1} \
-                        CONFIG.C_Result_Exponent_Width {8} \
-                        CONFIG.C_Result_Fraction_Width {24} \
-                        CONFIG.Component_Name {addfp32_1} \
-                        CONFIG.Has_ARESETn {true} \
-                        CONFIG.Maximum_Latency {false} \
-                        CONFIG.Result_Precision_Type {Single}] \
-    [get_ips addfp32_1]
-
-generate_target all [get_files ./${IP_DIR}/addfp32_1/addfp32_1.xci]

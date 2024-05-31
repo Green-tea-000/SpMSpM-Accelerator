@@ -15,9 +15,10 @@ module OutputManagerIdval #(
      input  wire                                                   omi_input_ren,
      input  wire                                                   omi_input_wen,
 
-     input  wire                                                   omi_input_valid_num_valid,
-     input  wire [VALID_DATA_CNT_WIDTH-1 : 0]                      omi_input_credit_in,   // from input manager
-     input  wire [VALID_DATA_CNT_WIDTH-1 : 0]                      omi_input_valid_num, // from coo adder. 
+     // from sipf
+     input  wire [VALID_DATA_CNT_WIDTH-1 : 0]                      omi_input_credit_in,
+     // from sipf, # of valid data after zero eliminator
+     input  wire [VALID_DATA_CNT_WIDTH-1 : 0]                      omi_input_valid_num,
 
      input  wire [MERGE_WAYS*VALUE_WIDTH-1:0]                      omi_input_val,
      input  wire [MERGE_WAYS*COL_WIDTH-1:0]                        omi_input_id,
@@ -78,8 +79,8 @@ module OutputManagerIdval #(
         end
 
         else begin
-            omi_credit_out_ca_reg   <= (omi_input_valid_num_valid ? (MERGE_WAYS - omi_input_valid_num) : 0);
-            omi_credit_out_omid_reg <= (omi_output_rvalid         ? MERGE_WAYS : 0);
+            omi_credit_out_ca_reg   <= (omi_input_isvalid[0])? (MERGE_WAYS - omi_input_valid_num) : 0;
+            omi_credit_out_omid_reg <= (omi_output_rvalid)? MERGE_WAYS : 0; // fifo output
             omi_credit_out_reg      <= omi_credit_out_ca_reg + omi_credit_out_omid_reg;
         end
     end

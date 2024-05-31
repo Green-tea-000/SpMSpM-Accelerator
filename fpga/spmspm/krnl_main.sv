@@ -71,7 +71,7 @@ module KrnlMain
     //   - ref: https://artic-hq.slack.com/archives/C01SGD9B3B3/p1692846401196419
     parameter MA_FIFO_ADDR_WIDTH        = 6,
     // lightweight merge tree (LWMT): LWMT_N_WAYS must be a power of 2
-    parameter LWMT_N_WAYS               = 8,
+    parameter LWMT_N_WAYS               = 4,
     parameter LWMT_IFIFO_ADDR_WIDTH     = 3,
     parameter LWMT_OFIFO_ADDR_WIDTH     = 10,
     ////// high-performance merge tree (MT)
@@ -88,7 +88,7 @@ module KrnlMain
     parameter MT_TAIL_BIT               = VAL_WIDTH + COL_WIDTH + ROW_WIDTH,
     parameter MT_VALID_BIT              = VAL_WIDTH + COL_WIDTH + ROW_WIDTH + 1,
     parameter MT_CAS_PIPELINED          = "no",
-    parameter MT_N_WAYS                 = 4,
+    parameter MT_N_WAYS                 = 8,
     parameter MT_MERGE_FIFO_LEN         = 8,
     parameter int MT_I_CREDIT_WIDTH     = $clog2(MT_N_WAYS + 1),
     parameter int MT_O_CREDIT_WIDTH     = $clog2(2 + 1),
@@ -105,18 +105,11 @@ module KrnlMain
     parameter POSTP_FINAL_ELEM_WIDTH              = RPTR_WIDTH,
     parameter int POSTP_VALID_DATA_CNT_WIDTH      = $clog2(MT_N_WAYS + 1),
     //
-    parameter POSTP_AL_FIFO_DEPTH                 = 64,
-    parameter int POSTP_AL_FIFO_CREDIT_WIDTH      = $clog2(MT_N_WAYS * POSTP_AL_FIFO_DEPTH + 1),
-    parameter POSTP_AL_N_LAYERS                   = 1,
-    //
     parameter POSTP_COO_FIFO_DEPTH                = MT_MERGE_FIFO_LEN * 1,
     parameter POSTP_COO_DATA_WIDTH                = MT_DATA_WIDTH,
     parameter int POSTP_COO_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_COO_FIFO_DEPTH + 1),
     //
-    parameter POSTP_PIPE_LINE_STAGES              = 4, // gen_ip fp adder0 latency
-    parameter POSTP_PIPE_LINE_STAGES2             = 4, // gen_ip fp adder1 latency
-    parameter POSTP_CAF_FIFO_DEPTH                = 64,
-    parameter int POSTP_CAF_CREDIT_WIDTH          = $clog2(MT_N_WAYS * POSTP_CAF_FIFO_DEPTH + 1),
+    parameter POSTP_SIPF_FIFO_DEPTH               = 64,
     //
     parameter POSTP_VALUE_INDEX_FIFO_DEPTH        = 8,
     parameter int POSTP_OMI_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_VALUE_INDEX_FIFO_DEPTH + 1),
@@ -1404,16 +1397,10 @@ module KrnlMain
                   .POSTP_MERGE_WAYS(POSTP_MERGE_WAYS),
                   .POSTP_FINAL_ELEM_WIDTH(POSTP_FINAL_ELEM_WIDTH),
                   .POSTP_VALID_DATA_CNT_WIDTH(POSTP_VALID_DATA_CNT_WIDTH),
-                  .POSTP_AL_FIFO_DEPTH(POSTP_AL_FIFO_DEPTH),
-                  .POSTP_AL_FIFO_CREDIT_WIDTH(POSTP_AL_FIFO_CREDIT_WIDTH),
-                  .POSTP_AL_N_LAYERS(POSTP_AL_N_LAYERS),
                   .POSTP_COO_FIFO_DEPTH(POSTP_COO_FIFO_DEPTH),
                   .POSTP_COO_DATA_WIDTH(POSTP_COO_DATA_WIDTH),
                   .POSTP_COO_FIFO_CREDIT_WIDTH(POSTP_COO_FIFO_CREDIT_WIDTH),
-                  .POSTP_PIPE_LINE_STAGES(POSTP_PIPE_LINE_STAGES),
-                  .POSTP_PIPE_LINE_STAGES2(POSTP_PIPE_LINE_STAGES2),
-                  .POSTP_CAF_FIFO_DEPTH(POSTP_CAF_FIFO_DEPTH),
-                  .POSTP_CAF_CREDIT_WIDTH(POSTP_CAF_CREDIT_WIDTH),
+                  .POSTP_SIPF_FIFO_DEPTH(POSTP_SIPF_FIFO_DEPTH),
                   .POSTP_VALUE_INDEX_FIFO_DEPTH(POSTP_VALUE_INDEX_FIFO_DEPTH),
                   .POSTP_OMI_FIFO_CREDIT_WIDTH(POSTP_OMI_FIFO_CREDIT_WIDTH),
                   .POSTP_POINTER_FIFO_DEPTH(POSTP_POINTER_FIFO_DEPTH),

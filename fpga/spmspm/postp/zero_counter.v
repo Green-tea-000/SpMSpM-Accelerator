@@ -264,7 +264,10 @@ module Zero_Counter #(parameter VALUE_WIDTH = 64,
         end
 
         else begin
-            zr_output_valid_data_cnt <= MERGE_WAYS - zr_n_shift[MERGE_WAYS][ZC_N_STAGES-1][VALID_DATA_CNT_WIDTH-1:0];
+            zr_output_valid_data_cnt <= (zr_pipeline_regs_istail[0][ZC_N_STAGES - 1])?
+                                        MERGE_WAYS :
+                                        MERGE_WAYS - zr_n_shift[MERGE_WAYS][ZC_N_STAGES-1][VALID_DATA_CNT_WIDTH-1:0];
+
         end
     end
 endmodule

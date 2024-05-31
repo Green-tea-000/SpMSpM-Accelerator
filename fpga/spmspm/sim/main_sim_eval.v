@@ -181,18 +181,11 @@ module MainSimEval;
     localparam POSTP_FINAL_ELEM_WIDTH          = RPTR_WIDTH;
     localparam POSTP_VALID_DATA_CNT_WIDTH      = $clog2(MT_N_WAYS + 1);
     //
-    localparam POSTP_AL_FIFO_DEPTH             = 64;
-    localparam POSTP_AL_FIFO_CREDIT_WIDTH      = $clog2(MT_N_WAYS * POSTP_AL_FIFO_DEPTH + 1);
-    localparam POSTP_AL_N_LAYERS               = 1;
-    //
     localparam POSTP_COO_FIFO_DEPTH            = MT_MERGE_FIFO_LEN * 1;
     localparam POSTP_COO_DATA_WIDTH            = MT_DATA_WIDTH;
     localparam POSTP_COO_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_COO_FIFO_DEPTH + 1);
     //
-    localparam POSTP_PIPE_LINE_STAGES          = 4;
-    localparam POSTP_PIPE_LINE_STAGES2         = 4;
-    localparam POSTP_CAF_FIFO_DEPTH            = 64;
-    localparam POSTP_CAF_CREDIT_WIDTH          = $clog2(MT_N_WAYS * POSTP_CAF_FIFO_DEPTH + 1);
+    localparam POSTP_SIPF_FIFO_DEPTH           = 64;
     //
     localparam POSTP_VALUE_INDEX_FIFO_DEPTH    = 8;
     localparam POSTP_OMI_FIFO_CREDIT_WIDTH     = $clog2(MT_N_WAYS * POSTP_VALUE_INDEX_FIFO_DEPTH + 1);
@@ -342,10 +335,10 @@ module MainSimEval;
             ma_cv_mem[ma_i] = 0;
         end
 
-        // fd_ma_rptr = $fopen("datagen/spmdata/randmat_ptr.csv", "r");
-        // fd_ma_cv = $fopen("datagen/spmdata/randmat_idxval.csv", "r");
-        fd_ma_rptr = $fopen("datagen/spmdata/af23560_ptr.csv", "r");
-        fd_ma_cv = $fopen("datagen/spmdata/af23560_idxval.csv", "r");
+        fd_ma_rptr = $fopen("datagen/spmdata/randmat_ptr.csv", "r");
+        fd_ma_cv = $fopen("datagen/spmdata/randmat_idxval.csv", "r");
+        // fd_ma_rptr = $fopen("datagen/spmdata/af23560_ptr.csv", "r");
+        // fd_ma_cv = $fopen("datagen/spmdata/af23560_idxval.csv", "r");
 
         if (!fd_ma_rptr || !fd_ma_cv) begin
             $display("file open error");
@@ -567,10 +560,10 @@ module MainSimEval;
                     mb_cv_mem[mb_i] = 0;
                 end
 
-                // $sformat(filename_rptr, "datagen/spmdata/randmat%0d_ptr.csv", genvar_i);
-                // $sformat(filename_cv, "datagen/spmdata/randmat%0d_idxval.csv", genvar_i);
-                $sformat(filename_rptr, "datagen/spmdata/af23560%0d_ptr.csv", genvar_i);
-                $sformat(filename_cv, "datagen/spmdata/af23560%0d_idxval.csv", genvar_i);
+                $sformat(filename_rptr, "datagen/spmdata/randmat%0d_ptr.csv", genvar_i);
+                $sformat(filename_cv, "datagen/spmdata/randmat%0d_idxval.csv", genvar_i);
+                // $sformat(filename_rptr, "datagen/spmdata/af23560%0d_ptr.csv", genvar_i);
+                // $sformat(filename_cv, "datagen/spmdata/af23560%0d_idxval.csv", genvar_i);
 
                 fd_mb_rptr = $fopen(filename_rptr, "r");
                 fd_mb_cv = $fopen(filename_cv, "r");
@@ -781,16 +774,10 @@ module MainSimEval;
            .POSTP_MERGE_WAYS(POSTP_MERGE_WAYS),
            .POSTP_FINAL_ELEM_WIDTH(POSTP_FINAL_ELEM_WIDTH),
            .POSTP_VALID_DATA_CNT_WIDTH(POSTP_VALID_DATA_CNT_WIDTH),
-           .POSTP_AL_FIFO_DEPTH(POSTP_AL_FIFO_DEPTH),
-           .POSTP_AL_FIFO_CREDIT_WIDTH(POSTP_AL_FIFO_CREDIT_WIDTH),
-           .POSTP_AL_N_LAYERS(POSTP_AL_N_LAYERS),
            .POSTP_COO_FIFO_DEPTH(POSTP_COO_FIFO_DEPTH),
            .POSTP_COO_DATA_WIDTH(POSTP_COO_DATA_WIDTH),
            .POSTP_COO_FIFO_CREDIT_WIDTH(POSTP_COO_FIFO_CREDIT_WIDTH),
-           .POSTP_PIPE_LINE_STAGES(POSTP_PIPE_LINE_STAGES),
-           .POSTP_PIPE_LINE_STAGES2(POSTP_PIPE_LINE_STAGES2),
-           .POSTP_CAF_FIFO_DEPTH(POSTP_CAF_FIFO_DEPTH),
-           .POSTP_CAF_CREDIT_WIDTH(POSTP_CAF_CREDIT_WIDTH),
+           .POSTP_SIPF_FIFO_DEPTH(POSTP_SIPF_FIFO_DEPTH),
            .POSTP_VALUE_INDEX_FIFO_DEPTH(POSTP_VALUE_INDEX_FIFO_DEPTH),
            .POSTP_OMI_FIFO_CREDIT_WIDTH(POSTP_OMI_FIFO_CREDIT_WIDTH),
            .POSTP_POINTER_FIFO_DEPTH(POSTP_POINTER_FIFO_DEPTH),

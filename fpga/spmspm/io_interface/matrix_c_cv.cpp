@@ -8,7 +8,7 @@
 // AXI stream data width
 // ref: https://docs.xilinx.com/r/en-US/ug1399-vitis-hls/Overview-of-Arbitrary-Precision-Integer-Data-Types
 
-#define MT_N_WAYS        4
+#define MT_N_WAYS        8
 #define COL_WIDTH        32
 #define VAL_WIDTH        32
 #define CV_WIDTH         (COL_WIDTH + VAL_WIDTH)

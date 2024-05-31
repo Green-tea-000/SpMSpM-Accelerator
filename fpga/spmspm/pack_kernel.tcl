@@ -10,18 +10,16 @@ create_project krnl_main ./krnl_main -part [lindex $argv 0]
 
 # RTL code
 add_files -norecurse {
-    ../postp/adder_layers.v
-    ../postp/adder_layer.v
+    ../postp/adder_cell.v
     ../postp/adder_network_float.v
     ../postp/barrel_shift.v
-    ../postp/coo_adder_float_pipe.v
-    ../postp/coo_adder_float.v
     ../postp/DeRunLength.v
-    ../postp/float_adder_pipe.v
     ../postp/input_manager_post_merge.v
     ../postp/output_manager_idval.v
     ../postp/output_manager_ptrarr.v
     ../postp/post_process_top_als.v
+    ../postp/splitter_idval_ptrarr_fifo.v
+    ../postp/sync_fifo_postp.v
     ../postp/sync_fifo_sim.v
     ../postp/write_counter.v
     ../postp/zero_counter.v

@@ -430,7 +430,7 @@ module PMCUMerge #(
     assign ofifo1_din = {lwmt_dout_tail, lwmt_dout_feedback, lwmt_dout_finish, lwmt_dout_idx, lwmt_dout_val};
     assign ofifo1_ren = !ofifo1_empty && (credit_counter_ofifo2 > 0);
 
-    SyncFIFOBRAM #(
+    SyncFIFOURAM #(
                    .DATA_WIDTH(OFIFO_DATA_WIDTH),
                    .ADDR_WIDTH(OFIFO1_ADDR_WIDTH))
     ofifo1 (

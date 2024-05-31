@@ -440,7 +440,7 @@ module MatrixBLoader
             .TAG_WIDTH(CV_CACHE_TAG_WIDTH),
             .LINE_WIDTH(HBM_DATA_WIDTH),
             .N_WAYS(CV_CACHE_N_WAYS),
-            .MEM_TYPE("URAM"))
+            .MEM_TYPE("BRAM"))
     cv_cache (
               .clk(clk),
               .i_rst(i_rst),
