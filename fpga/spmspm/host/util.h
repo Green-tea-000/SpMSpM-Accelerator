@@ -5,7 +5,7 @@
 // it might be necessary to increase MC_RPTR_SIZE_MAX and MC_CV_SIZE_MAX
 
 #define MBL_N_HBM_CHANNELS 4
-#define MT_N_WAYS          4
+#define MT_N_WAYS          8
 
 #define FP_PRECISION 6
 
