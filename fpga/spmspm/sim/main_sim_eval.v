@@ -335,8 +335,10 @@ module MainSimEval;
             ma_cv_mem[ma_i] = 0;
         end
 
-        fd_ma_rptr = $fopen("datagen/spmdata/randmat_ptr.csv", "r");
-        fd_ma_cv = $fopen("datagen/spmdata/randmat_idxval.csv", "r");
+        // fd_ma_rptr = $fopen("datagen/spmdata/randmat_ptr.csv", "r");
+        // fd_ma_cv = $fopen("datagen/spmdata/randmat_idxval.csv", "r");
+        fd_ma_rptr = $fopen("datagen/spmdata/poisson3Da_ptr.csv", "r");
+        fd_ma_cv = $fopen("datagen/spmdata/poisson3Da_idxval.csv", "r");
         // fd_ma_rptr = $fopen("datagen/spmdata/af23560_ptr.csv", "r");
         // fd_ma_cv = $fopen("datagen/spmdata/af23560_idxval.csv", "r");
 
@@ -560,8 +562,10 @@ module MainSimEval;
                     mb_cv_mem[mb_i] = 0;
                 end
 
-                $sformat(filename_rptr, "datagen/spmdata/randmat%0d_ptr.csv", genvar_i);
-                $sformat(filename_cv, "datagen/spmdata/randmat%0d_idxval.csv", genvar_i);
+                // $sformat(filename_rptr, "datagen/spmdata/randmat%0d_ptr.csv", genvar_i);
+                // $sformat(filename_cv, "datagen/spmdata/randmat%0d_idxval.csv", genvar_i);
+                $sformat(filename_rptr, "datagen/spmdata/poisson3Da%0d_ptr.csv", genvar_i);
+                $sformat(filename_cv, "datagen/spmdata/poisson3Da%0d_idxval.csv", genvar_i);
                 // $sformat(filename_rptr, "datagen/spmdata/af23560%0d_ptr.csv", genvar_i);
                 // $sformat(filename_cv, "datagen/spmdata/af23560%0d_idxval.csv", genvar_i);
 
