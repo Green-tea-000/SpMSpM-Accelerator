@@ -54,12 +54,12 @@ module KrnlMain
     parameter int RPTR_BLK_IDX_WIDTH    = $clog2(RPTR_BLK_SIZE),
     // row pointer cache
     parameter int RPTR_CACHE_ADDR_WIDTH = $clog2(ROW_NUM_MAX + 1),
-    parameter RPTR_CACHE_INDEX_WIDTH    = 6,
+    parameter RPTR_CACHE_INDEX_WIDTH    = 8,
     parameter RPTR_CACHE_TAG_WIDTH      = RPTR_CACHE_ADDR_WIDTH-RPTR_CACHE_INDEX_WIDTH-RPTR_BLK_IDX_WIDTH,
     parameter RPTR_CACHE_N_WAYS         = 2,
     // column-value cache
     parameter int CV_CACHE_ADDR_WIDTH   = $clog2(NNZ_MAX),
-    parameter CV_CACHE_INDEX_WIDTH      = 10,
+    parameter CV_CACHE_INDEX_WIDTH      = 12,
     parameter CV_CACHE_TAG_WIDTH        = CV_CACHE_ADDR_WIDTH-CV_CACHE_INDEX_WIDTH-CV_BLK_IDX_WIDTH,
     parameter CV_CACHE_N_WAYS           = 2,
     ////// PMCUs
