@@ -9,18 +9,45 @@
 
 
 int main(int argc, char *argv[]) {
+    if (argc != 3) {
+        std::cout << "usage: " << argv[0] << " <xclbin file> <benchmark matrix name>\n";
+        std::cout << "    benchmark matrices:\n";
+        std::cout << "        poisson3Da\n"
+                  << "        raefsky1\n"
+                  << "        crystk01\n"
+                  << "        s3rmt3m3\n"
+                  << "        t2dah_a\n"
+                  << "        nasa2910\n"
+                  << "        bcsstk24\n"
+                  << "        cavity26\n"
+                  << "        ex9\n"
+                  << "        af23560\n";
+        exit(EXIT_FAILURE);
+    }
+
+    // std::string xclbin_file = "krnl_main_hw.xclbin";
+
     // std::string filepath_ma_rptr = "datagen/spmdata/randmat_ptr.csv";
     // std::string filepath_ma_cv = "datagen/spmdata/randmat_idxval.csv";
-    std::string filepath_ma_rptr = "datagen/spmdata/af23560_ptr.csv";
-    std::string filepath_ma_cv = "datagen/spmdata/af23560_idxval.csv";
+    // std::string filepath_mb = "datagen/spmdata/randmat";
+
+    // std::string filepath_ma_rptr = "datagen/spmdata/af23560_ptr.csv";
+    // std::string filepath_ma_cv = "datagen/spmdata/af23560_idxval.csv";
+    // std::string filepath_mb = "datagen/spmdata/af23560";
+
+    std::string xclbin_file(argv[1]);
+
+    std::string benchmark_name(argv[2]);
+    std::string filepath_ma_rptr = "datagen/spmdata/" + benchmark_name + "_ptr.csv";
+    std::string filepath_ma_cv = "datagen/spmdata/" + benchmark_name + "_idxval.csv";
+    std::string filepath_mb = "datagen/spmdata/" + benchmark_name;
+
     spm::SparseMatrix ma;
     uint32_t ma_row_num;
     std::vector<uint8_t> ma_rptr_bin;
     std::vector<uint8_t> ma_cv_bin;
     int ma_cv_last_blk_size;
 
-    // std::string filepath_mb = "datagen/spmdata/randmat";
-    std::string filepath_mb = "datagen/spmdata/af23560";
     int mb_hbm_channels = MBL_N_HBM_CHANNELS;
     std::vector<spm::SparseMatrix> mb;
     std::vector<std::vector<uint8_t>> mb_rptr_bin;
@@ -49,7 +76,6 @@ int main(int argc, char *argv[]) {
 
 
     // load xclbin file
-    std::string xclbin_file = "krnl_main_hw.xclbin";
     std::cout << "load " << xclbin_file << "\n";
     xrt::device device = xrt::device(DEVICE_ID);
     xrt::uuid xclbin_uuid = device.load_xclbin(xclbin_file);
