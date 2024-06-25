@@ -100,7 +100,7 @@ namespace spm {
     std::string ValueIndexToVerilogHex(ValueIndex value_index,
                                        int value_bit_width,
                                        int index_bit_width) {
-        int value = value_index.value;
+        float value = value_index.value;
         int index = value_index.index;
         std::string binary_string;
         binary_string = FixedPointToBinaryString((double)index, index_bit_width, 0);
@@ -203,14 +203,9 @@ namespace spm {
 
         for (int i = 0; i < (int) matrix.value_index_array.size(); i++) {
             for (int j = 0; j < (int) matrix.value_index_array[i].size(); j++) {
-                // integer value
-                // idxval_file << matrix.value_index_array[i][j].index << ","
-                //             << matrix.value_index_array[i][j].value << "\n";
-
-                // floating point value
                 idxval_file << matrix.value_index_array[i][j].index << ",";
                 idxval_file << std::scientific << std::setprecision(FP_PRECISION)
-                            << ((float) (matrix.value_index_array[i][j].value)) << "\n";
+                            << matrix.value_index_array[i][j].value << "\n";
             }
         }
 
@@ -232,16 +227,10 @@ namespace spm {
 
         for (int i = 0; i < (int) matrix.value_index_array.size(); i++) {
             for (int j = 0; j < (int) matrix.value_index_array[i].size(); j++) {
-                // integer value
-                // coo_file << i << ","
-                //          << matrix.value_index_array[i][j].index << ","
-                //          << matrix.value_index_array[i][j].value << "\n";
-
-                // floating point value
                 coo_file << i << ","
                          << matrix.value_index_array[i][j].index << ",";
                 coo_file << std::scientific << std::setprecision(FP_PRECISION)
-                         << ((float) (matrix.value_index_array[i][j].value)) << "\n";
+                         << matrix.value_index_array[i][j].value << "\n";
             }
         }
 
@@ -250,7 +239,7 @@ namespace spm {
 
 
     void GenerateSparseMatrix(int n_rows, int n_cols, double density,
-                              int value_max, SparseMatrixFormat format,
+                              float value_max, SparseMatrixFormat format,
                               int rand_seed,
                               SparseMatrix& matrix) {
         std::vector<int>& pointer_array = matrix.pointer_array;
@@ -294,9 +283,9 @@ namespace spm {
                     n_nonzeros++;
                     rand_value = 0;
                     while (rand_value == 0) {
-                        rand_value = rand_value_generator() % value_max;
+                        rand_value = rand_value_generator() % ((uint64_t) (value_max));
                     }
-                    value_index_array[i].push_back({(int)rand_value, j});
+                    value_index_array[i].push_back({(float)rand_value, j});
                 }
             }
         }
@@ -360,12 +349,12 @@ namespace spm {
     }
 
 
-    void SparseVectorScale(std::vector<ValueIndex>& v, int f, std::vector<ValueIndex>& v_scaled) {
+    void SparseVectorScale(std::vector<ValueIndex>& v, float f, std::vector<ValueIndex>& v_scaled) {
         v_scaled.clear();
 
         for (int i = 0; i < (int) v.size(); i++) {
             ValueIndex e = v[i];
-            e.value *= f;
+            e.value = FloatMul(f, e.value);
             v_scaled.push_back(e);
         }
     }
@@ -376,7 +365,7 @@ namespace spm {
                          std::vector<ValueIndex>& vector_sum) {
         int length_a, length_b;
         int i_a, i_b;
-        int value;
+        float value;
         int index;
 
         vector_sum.clear();
@@ -396,7 +385,7 @@ namespace spm {
                 i_a++;
             } else {
                 if (vector_a[i_a].index == vector_b[i_b].index) {
-                    value = vector_a[i_a].value + vector_b[i_b].value;
+                    value = FloatAdd(vector_a[i_a].value, vector_b[i_b].value);
                     index = vector_a[i_a].index;
                     i_a++;
                     i_b++;
@@ -412,6 +401,22 @@ namespace spm {
                 vector_sum.push_back({value, index});
             }
         }
+    }
+
+
+    void SparseVectorAcc(std::vector<std::vector<ValueIndex>>& vector_ins,
+                         std::vector<ValueIndex>& vector_out) {
+        int n = vector_ins.size();
+
+        vector_out.clear();
+
+        for (int i = 0; i < n; i++) {
+            std::vector<ValueIndex> vector_sum;
+            SparseVectorAdd(vector_out, vector_ins[i], vector_sum);
+            vector_out = vector_sum;
+        }
+
+        vector_ins.clear();
     }
 
 
@@ -459,42 +464,69 @@ namespace spm {
 
     void SparseMatrixMul(SparseMatrix& matrix_a,
                          SparseMatrix& matrix_b,
-                         int n_ways,
+                         int n_pmcus,
+                         int n_muls,
                          std::vector<SparseMatrix>& matrix_partial,
                          SparseMatrix& matrix_product) {
         assert(matrix_a.format == kCSR && matrix_b.format == kCSR);
         assert(matrix_a.n_cols == matrix_b.n_rows);
 
         matrix_partial.clear();
-        matrix_partial.resize(n_ways);
-        for (int i = 0; i < n_ways; i++) {
+        matrix_partial.resize(n_pmcus);
+        for (int i = 0; i < n_pmcus; i++) {
             SparseMatrixInit(matrix_partial[i], matrix_a.n_rows, matrix_b.n_cols, kCSR);
         }
 
         SparseMatrixInit(matrix_product, matrix_a.n_rows, matrix_b.n_cols, kCSR);
 
+        int acc_counter[n_pmcus];
         int counter = 0;
+        std::vector<std::vector<ValueIndex>> pmcu_mdata[n_pmcus];
 
         for (int i = 0; i < matrix_a.n_rows; i++) {
+            for (int j = 0; j < n_pmcus; j++) {
+                acc_counter[j] = 0;
+            }
+
             for (int j = 0; j < (int) matrix_a.value_index_array[i].size(); j++) {
-                int way = counter % n_ways;
+                int way = counter % n_pmcus;
                 counter++;
 
                 int row_a = i;
                 int col_a = matrix_a.value_index_array[i][j].index;
-                int val_a = matrix_a.value_index_array[i][j].value;
+                float val_a = matrix_a.value_index_array[i][j].value;
 
                 int row_b = col_a;
                 std::vector<ValueIndex> v1;
                 SparseVectorScale(matrix_b.value_index_array[row_b], val_a, v1);
 
-                std::vector<ValueIndex> v2;
-                SparseVectorAdd(matrix_partial[way].value_index_array[row_a], v1, v2);
-                matrix_partial[way].value_index_array[row_a] = v2;
+                pmcu_mdata[way].push_back(v1);
+
+                acc_counter[way]++;
+                int k = (acc_counter[way] - n_muls) % (n_muls - 1);
+                bool do_acc = false;
+
+                if (acc_counter[way] == n_muls) {
+                    do_acc = true;
+                } else if ((acc_counter[way] > n_muls) && (k == 0)) {
+                    do_acc = true;
+                    pmcu_mdata[way].push_back(matrix_partial[way].value_index_array[row_a]);
+                } else if (j + n_pmcus >= (int) matrix_a.value_index_array[i].size()) {
+                    do_acc = true;
+                    if (acc_counter[way] > n_muls) {
+                        pmcu_mdata[way].push_back(matrix_partial[way].value_index_array[row_a]);
+                    }
+                }
+
+                if (do_acc) {
+                    std::vector<ValueIndex> v2;
+                    SparseVectorAcc(pmcu_mdata[way], v2);
+                    matrix_partial[way].value_index_array[row_a] = v2;
+                }
             }
         }
 
-        for (int i = 0; i < n_ways; i++) {
+        for (int i = 0; i < n_pmcus; i++) {
             // zero elements are kept in partial matrices
             // to be able to compare the execution result with hardware;
             // to remove zero elements from partial matrices, call ZeroElimination(matrix_partial[i])
@@ -507,6 +539,171 @@ namespace spm {
 
         ZeroElimination(matrix_product);
         PointerArrayCalc(matrix_product);
+    }
+
+
+    void LoadSparseMatrixFromCSV(std::string filepath_ptr, std::string filepath_idxval,
+                                 SparseMatrixFormat format, SparseMatrix& matrix) {
+        std::ifstream ptr_file;
+        std::ifstream idxval_file;
+        std::string str_ptr;
+        std::string str_idxval;
+        std::string str_idx;
+        std::string str_val;
+        int ptr;
+        int idx;
+        float val;
+
+        ptr_file.open(filepath_ptr, std::ios::in);
+        idxval_file.open(filepath_idxval, std::ios::in);
+
+        if (!ptr_file.is_open() || !idxval_file.is_open()) {
+            std::cout << "file open error\n";
+            exit(EXIT_FAILURE);
+        }
+
+        matrix.format = format;
+
+        matrix.pointer_array.clear();
+        matrix.value_index_array.clear();
+
+        // read pointer file
+        while (std::getline(ptr_file, str_ptr)) {
+            if (str_ptr.length() > 0) {
+                ptr = (int) std::stod(str_ptr);
+                matrix.pointer_array.push_back(ptr);
+            }
+        }
+
+        // assume a square matrix
+        int n = matrix.pointer_array.size() - 1;
+        matrix.n_rows = n;
+        matrix.n_cols = n;
+
+        matrix.value_index_array.resize(n);
+
+        int counter = 0;
+        int i = 0;
+
+        // read value-index file
+        while (std::getline(idxval_file, str_idxval)) {
+            if (str_idxval.length() > 0) {
+                std::stringstream ss(str_idxval);
+
+                std::getline(ss, str_idx, ',');
+                idx = (int) std::stod(str_idx);
+
+                std::getline(ss, str_val, ',');
+                val = (float) std::stod(str_val);
+                double chk_val = std::abs(std::stod(str_val));
+                double chk_fmax = std::numeric_limits<float>::max();
+                double chk_fmin = std::numeric_limits<float>::min();
+                if (chk_val > chk_fmax) {
+                    std::cout << "input overflow: " << chk_val << "\n";
+                    exit(EXIT_FAILURE);
+                }
+                if (chk_val < chk_fmin) {
+                    std::cout << "input underflow: " << chk_val << "\n";
+                    exit(EXIT_FAILURE);
+                }
+
+                ValueIndex idxval;
+                idxval.value = val;
+                idxval.index = idx;
+
+                while ((i < n) && (matrix.pointer_array[i + 1] == counter)) {
+                    i++;
+                }
+                assert(i < n);
+
+                matrix.value_index_array[i].push_back(idxval);
+
+                counter++;
+            }
+        }
+
+        assert(counter == matrix.pointer_array[n]);
+
+        ptr_file.close();
+        idxval_file.close();
+    }
+
+
+    bool CheckOverflowFloatMul(float a, float b) {
+        double a_d = std::abs(a);
+        double b_d = std::abs(b);
+        double m_max = std::numeric_limits<float>::max();
+        double m = a_d * b_d;
+
+        if (m > m_max) {
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+
+    bool CheckOverflowFloatAdd(float a, float b) {
+        if (((a > 0.0) && (b < 0.0)) || ((a < 0.0) && (b > 0.0))) {
+            return false;
+        }
+
+        double a_d = std::abs(a);
+        double b_d = std::abs(b);
+        double s_max = std::numeric_limits<float>::max();
+        double s = a_d + b_d;
+
+        if (s > s_max) {
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+
+    bool CheckUnderflowFloatMul(float a, float b) {
+        double a_d = std::abs(a);
+        double b_d = std::abs(b);
+        double m_min = std::numeric_limits<float>::min();
+        double m = a_d * b_d;
+
+        if ((m > 0.0) && (m < m_min)) {
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+
+    bool CheckUnderflowFloatAdd(float a, float b) {
+        if (((a > 0.0) && (b > 0.0)) || ((a < 0.0) && (b < 0.0))) {
+            return false;
+        }
+
+        double a_d = std::abs(a);
+        double b_d = std::abs(b);
+        double s_min = std::numeric_limits<float>::min();
+        double s = std::abs(a_d - b_d);
+
+        if ((s > 0.0) && (s < s_min)) {
+            return true;
+        } else {
+            return false;
+        }
+    }
+
+
+    float FloatMul(float a, float b) {
+        float p = a * b;
+
+        return p;
+    }
+
+
+    float FloatAdd(float a, float b) {
+        float s = a + b;
+
+        return s;
     }
 
 } // namespace spm

@@ -7,7 +7,7 @@ int main() {
     int n_rows = 100;
     int n_cols = 100;
     double density = 0.3;
-    int value_max = 30;
+    float value_max = 30;
     spm::SparseMatrixFormat format = spm::kCSR;
     int rand_seed = 123456;
     spm::SparseMatrix m;
@@ -30,11 +30,12 @@ int main() {
 
     std::cout << "========================\n";
 
-    int n_ways = 8;
+    int n_pmcus = 8;
+    int n_muls = 4;
     std::vector<spm::SparseMatrix> partial;
     spm::SparseMatrix product;
-    spm::SparseMatrixMul(m, m, n_ways, partial, product);
-    for (int i = 0; i < n_ways; i++) {
+    spm::SparseMatrixMul(m, m, n_pmcus, n_muls, partial, product);
+    for (int i = 0; i < n_pmcus; i++) {
         spm::PrintSparseMatrixToCSVFormatCOO(partial[i], "spmdata/partial" + std::to_string(i));
     }
     spm::PrintSparseMatrixToCSV(product, "spmdata/product");

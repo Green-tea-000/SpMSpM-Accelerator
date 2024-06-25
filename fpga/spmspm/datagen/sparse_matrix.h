@@ -11,7 +11,7 @@ namespace spm {
     };
 
     struct ValueIndex {
-        int value;
+        float value;
         int index;
     };
 
