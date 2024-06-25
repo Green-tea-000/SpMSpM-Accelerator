@@ -216,9 +216,9 @@ set_property -dict [list \
                         CONFIG.Add_Sub_Value {Add} \
                         CONFIG.C_A_Exponent_Width {8} \
                         CONFIG.C_A_Fraction_Width {24} \
-                        CONFIG.C_Accum_Input_Msb {45} \
+                        CONFIG.C_Accum_Input_Msb {127} \
                         CONFIG.C_Accum_Lsb {-149} \
-                        CONFIG.C_Accum_Msb {53} \
+                        CONFIG.C_Accum_Msb {181} \
                         CONFIG.C_Latency {6} \
                         CONFIG.C_Mult_Usage {Full_Usage} \
                         CONFIG.C_Rate {1} \
@@ -249,10 +249,6 @@ set_property -dict [list \
                         CONFIG.Add_Sub_Value {Add} \
                         CONFIG.C_A_Exponent_Width {8} \
                         CONFIG.C_A_Fraction_Width {24} \
-                        CONFIG.C_Accum_Input_Msb {15} \
-                        CONFIG.C_Accum_Lsb {-24} \
-                        CONFIG.C_Accum_Msb {32} \
-                        CONFIG.C_Has_OVERFLOW {false} \
                         CONFIG.C_Latency {4} \
                         CONFIG.C_Mult_Usage {Full_Usage} \
                         CONFIG.C_Rate {1} \
