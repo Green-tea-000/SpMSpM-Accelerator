@@ -147,7 +147,7 @@ module MainSimEval;
     //   - ref: https://artic-hq.slack.com/archives/C01SGD9B3B3/p1692846401196419
     localparam MA_FIFO_ADDR_WIDTH     = 6;
     // lightweight merge tree (LWMT): LWMT_N_WAYS must be a power of 2
-    localparam LWMT_N_WAYS            = 8;
+    localparam LWMT_N_WAYS            = 4;
     localparam LWMT_IFIFO_ADDR_WIDTH  = 3;
     localparam LWMT_OFIFO_ADDR_WIDTH  = 10;
     ////// high-performance merge tree (MT)
@@ -164,7 +164,7 @@ module MainSimEval;
     localparam MT_TAIL_BIT            = VAL_WIDTH + COL_WIDTH + ROW_WIDTH;
     localparam MT_VALID_BIT           = VAL_WIDTH + COL_WIDTH + ROW_WIDTH + 1;
     localparam MT_CAS_PIPELINED       = "no";
-    localparam MT_N_WAYS              = 4;
+    localparam MT_N_WAYS              = 8;
     localparam MT_MERGE_FIFO_LEN      = 8;
     localparam MT_I_CREDIT_WIDTH      = $clog2(MT_N_WAYS + 1);
     localparam MT_O_CREDIT_WIDTH      = $clog2(2 + 1);
@@ -337,10 +337,12 @@ module MainSimEval;
 
         // fd_ma_rptr = $fopen("datagen/spmdata/randmat_ptr.csv", "r");
         // fd_ma_cv = $fopen("datagen/spmdata/randmat_idxval.csv", "r");
-        fd_ma_rptr = $fopen("datagen/spmdata/poisson3Da_ptr.csv", "r");
-        fd_ma_cv = $fopen("datagen/spmdata/poisson3Da_idxval.csv", "r");
-        // fd_ma_rptr = $fopen("datagen/spmdata/af23560_ptr.csv", "r");
-        // fd_ma_cv = $fopen("datagen/spmdata/af23560_idxval.csv", "r");
+        // fd_ma_rptr = $fopen("datagen/spmdata/poisson3Da_ptr.csv", "r");
+        // fd_ma_cv = $fopen("datagen/spmdata/poisson3Da_idxval.csv", "r");
+        // fd_ma_rptr = $fopen("datagen/spmdata/bcsstk24_ptr.csv", "r");
+        // fd_ma_cv = $fopen("datagen/spmdata/bcsstk24_idxval.csv", "r");
+        fd_ma_rptr = $fopen("datagen/spmdata/af23560_ptr.csv", "r");
+        fd_ma_cv = $fopen("datagen/spmdata/af23560_idxval.csv", "r");
 
         if (!fd_ma_rptr || !fd_ma_cv) begin
             $display("file open error");
@@ -564,10 +566,12 @@ module MainSimEval;
 
                 // $sformat(filename_rptr, "datagen/spmdata/randmat%0d_ptr.csv", genvar_i);
                 // $sformat(filename_cv, "datagen/spmdata/randmat%0d_idxval.csv", genvar_i);
-                $sformat(filename_rptr, "datagen/spmdata/poisson3Da%0d_ptr.csv", genvar_i);
-                $sformat(filename_cv, "datagen/spmdata/poisson3Da%0d_idxval.csv", genvar_i);
-                // $sformat(filename_rptr, "datagen/spmdata/af23560%0d_ptr.csv", genvar_i);
-                // $sformat(filename_cv, "datagen/spmdata/af23560%0d_idxval.csv", genvar_i);
+                // $sformat(filename_rptr, "datagen/spmdata/poisson3Da%0d_ptr.csv", genvar_i);
+                // $sformat(filename_cv, "datagen/spmdata/poisson3Da%0d_idxval.csv", genvar_i);
+                // $sformat(filename_rptr, "datagen/spmdata/bcsstk24%0d_ptr.csv", genvar_i);
+                // $sformat(filename_cv, "datagen/spmdata/bcsstk24%0d_idxval.csv", genvar_i);
+                $sformat(filename_rptr, "datagen/spmdata/af23560%0d_ptr.csv", genvar_i);
+                $sformat(filename_cv, "datagen/spmdata/af23560%0d_idxval.csv", genvar_i);
 
                 fd_mb_rptr = $fopen(filename_rptr, "r");
                 fd_mb_cv = $fopen(filename_cv, "r");
@@ -1028,5 +1032,36 @@ module MainSimEval;
             end
         end
     end
+
+
+`ifdef LOG_TO_FILE
+    generate
+        for (genvar_i = 0; genvar_i < MT_N_WAYS; genvar_i = genvar_i + 1) begin
+            reg  [511:0] filename_pm;
+
+            integer fd_pm;
+
+            initial begin
+                $sformat(filename_pm, "hw_partial%0d_coo.csv", genvar_i);
+                fd_pm = $fopen(filename_pm, "w");
+            end
+
+            always @(posedge clk) begin
+                if (!rst) begin
+                    if (main_inst.pmcu_mt_valid[genvar_i]) begin
+                        $fdisplay(fd_pm, "%0d,%0d,%.6e",
+                                 main_inst.pmcu_mt_row[genvar_i],
+                                 main_inst.pmcu_mt_col[genvar_i],
+                                 $bitstoshortreal(main_inst.pmcu_mt_val[genvar_i]));
+                    end
+
+                    if (main_inst.pmcu_mt_tail[genvar_i]) begin
+                        $fclose(fd_pm);
+                    end
+                end
+            end
+        end
+    endgenerate
+`endif
 
 endmodule
