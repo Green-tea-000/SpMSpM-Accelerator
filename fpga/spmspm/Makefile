@@ -118,6 +118,10 @@ VIVADO_BIN := /tools/Xilinx/Vivado/2022.2/bin/vivado
 IP_DIR := vivado_ip
 KRNL_DIR := vivado_krnl
 
+# Override if your Petalinux install lives elsewhere, e.g.:
+# make PETALINUX_ROOT=/path/to/petalinux
+PETALINUX_ROOT ?= $(HOME)/petalinux
+
 # # alveo u55c
 # PART := xcu55c-fsvh2892-2L-e
 # PLATFORM := xilinx_u55c_gen3x16_xdma_3_202210_1
@@ -133,7 +137,7 @@ KRNL_DIR := vivado_krnl
 # zcu106 board (custom platform created by refering to the URL below)
 # https://github.com/Xilinx/Vitis-Tutorials/tree/2022.2/Vitis_Platform_Creation/Design_Tutorials/02-Edge-AI-ZCU104
 # see petalinux/petalinux_zcu106.md
-# platform/zcu106_vitis_pfm_20222/ was copied from /home/thiem/petalinux/pfm_zcu106/zcu106_vitis_pfm_20222/export/
+# platform/zcu106_vitis_pfm_20222/ was copied from $(PETALINUX_ROOT)/pfm_zcu106/zcu106_vitis_pfm_20222/export/
 PART := xczu7ev-ffvc1156-2-e
 PLATFORM := platform/zcu106_vitis_pfm_20222/zcu106_vitis_pfm_20222.xpfm
 
@@ -231,7 +235,7 @@ $(EXECUTABLE)_$(TARGET):
 
 ZYNQ_CXX := $(CXX)
 ZYNQ_CXXFLAGS := -std=c++17 -Wno-deprecated-declarations
-ZYNQ_CXXFLAGS += -I/home/thiem/petalinux/sdk_zcu106/sysroots/cortexa72-cortexa53-xilinx-linux/usr/include/xrt
+ZYNQ_CXXFLAGS += -I$(PETALINUX_ROOT)/sdk_zcu106/sysroots/cortexa72-cortexa53-xilinx-linux/usr/include/xrt
 ZYNQ_LDFLAGS := -lxrt_coreutil
 
 ZYNQ_EXECUTABLE  := zynq_host_krnl_main
